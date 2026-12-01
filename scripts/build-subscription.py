@@ -98,8 +98,11 @@ def check_bundle(root: str, manifest_path: str, entry: dict, base_url: str, repo
             f"{manifest_path}: bundle id={bm.get('id')!r} 与订阅条目 id={entry['id']!r} 不一致"
         )
     if str(bm.get("version")) != str(entry["version"]):
-        report.warn(
+        # 版本不一致 = 清单和包不同步（典型：拉包落后于 upstream.json）。
+        # 发布出去 App 会显示新版本号却装到旧代码，且点「检查更新」也看不出问题，所以直接失败。
+        report.error(
             f"{manifest_path}: bundle 版本 {bm.get('version')} 与订阅条目版本 {entry['version']} 不一致"
+            "（清单与插件包不同步，拒绝生成）"
         )
 
     integrity = (bm.get("integrity") or {}).get("files") or {}

@@ -26,12 +26,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 任何触发方式都必须重新拉包：push（合 PR / 改 own / 改 extra）时若只重建清单，
+      # 会把「旧包 + 新清单」的混合结果发出去（2026-12-01 91porn 1.0.9 vs 上游 1.0.17 事故）。
+      # 拉取失败直接让 job 失败，宁可不发布，也不发布落后于上游的镜像。
       - name: Sync official subscription + packages
-        if: github.event_name != 'push'
         run: python3 scripts/sync-upstream.py
 
       - name: Build merged subscription.json
         run: python3 scripts/build-subscription.py
+
+      # 自检门：清单里每条本地条目的版本必须与仓内包 manifest 一致；
+      # own/ 的 9 个自有插件不许被上游包回退；条目 id 集合必须与上游 ∪ extra 对得上。
+      - name: Verify subscription matches bundles
+        run: python3 scripts/verify-subscription.py
 
       - name: Commit and push if changed
         run: |

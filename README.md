@@ -43,6 +43,7 @@ i短剧（iDuanJu / `idj1`）插件的**自建订阅源**：把上游官方订�
 python3 scripts/sync-upstream.py        # 拉官方 subscription.json + packages/
 python3 scripts/build-subscription.py   # 合并出 subscription.json
 python3 scripts/build-subscription.py --check   # 只校验（id 重复 / manifest 缺失 / integrity 不符）
+python3 scripts/verify-subscription.py   # 发布前自检门：清单版本必须与 packages/ own/ 里的包一致
 ```
 
 ## 目录约定
