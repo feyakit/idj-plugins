@@ -34,7 +34,9 @@ i短剧（iDuanJu / `idj1`）插件的**自建订阅源**：把上游官方订�
 
 * `.github/workflows/sync.yml`：每天 `03:37`（北京时间）拉一次上游 + 手动 `workflow_dispatch`；
   有变化自动 commit 并 push（`contents: write`）。改 `extra.json`、`own/`、`scripts/` 也会触发重建。
-* **最近一次同步时间**看 `upstream.meta.json` 的 `fetchedAt`（每次同步覆盖），历史见 `git log upstream.json`。
+  上游没变时**不产生空提交**（每天只是检查一次）。
+* **最近一次内容同步时间**看 `upstream.meta.json` 的 `fetchedAt`（只在官方内容真的变了时才刷新），
+  每次检查的结果见 Actions 里 `Sync upstream & rebuild subscription` 的运行记录。
 * 脚本只用 Python 标准库，本地也能跑：
 
 ```bash

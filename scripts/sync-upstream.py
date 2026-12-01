@@ -56,25 +56,35 @@ def sync_subscription(root: str, url: str) -> dict:
         raise SystemExit("官方 subscription.json 里没有 plugins，拒绝覆盖本地副本")
 
     text = raw.decode("utf-8").rstrip("\n") + "\n"
-    changed = write_if_changed(os.path.join(root, "upstream.json"), text.encode("utf-8"))
+    payload = text.encode("utf-8")
+    changed = write_if_changed(os.path.join(root, "upstream.json"), payload)
 
     types: dict[str, int] = {}
     for p in plugins:
         t = str((p or {}).get("type") or "unknown")
         types[t] = types.get(t, 0) + 1
+    meta_path = os.path.join(root, "upstream.meta.json")
     meta = {
         "source": url,
         "upstreamName": data.get("name"),
+        # 只在内容真的变了才刷新时间，避免每天一次的纯时间戳提交
         "fetchedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        "sha256": hashlib.sha256(payload).hexdigest(),
         "plugins": len(plugins),
         "types": dict(sorted(types.items())),
     }
-    write_if_changed(
-        os.path.join(root, "upstream.meta.json"),
-        (json.dumps(meta, ensure_ascii=False, indent=2) + "\n").encode("utf-8"),
+    if changed or not os.path.exists(meta_path):
+        write_if_changed(
+            meta_path, (json.dumps(meta, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+        )
+    else:
+        with open(meta_path, encoding="utf-8") as fh:
+            old = json.load(fh)
+        meta = {**old, "sha256": meta["sha256"], "plugins": meta["plugins"], "types": meta["types"]}
+    print(
+        f"upstream.json {'已更新' if changed else '无变化'}：{len(plugins)} 条 {types}"
+        f"（上次内容变更 {meta.get('fetchedAt')}）"
     )
-    print(f"upstream.json {'已更新' if changed else '无变化'}：{len(plugins)} 条 {types}")
     return meta
 
 
