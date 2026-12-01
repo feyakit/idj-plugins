@@ -1,0 +1,81 @@
+{
+  "manifest": {
+    "schema": 1,
+    "id": "com.iduanju.music.qq",
+    "name": "QQ 音乐",
+    "version": "1.0.2",
+    "author": {
+      "name": "iDuanJu"
+    },
+    "description": "QQ 音乐外部插件：搜歌、官方榜单、推荐歌单、歌词翻译、网页登录与音频解析",
+    "type": "music",
+    "adult": false,
+    "language": [
+      "zh"
+    ],
+    "minAppVersion": "1.6",
+    "entry": "main.js",
+    "loginUrl": "https://y.qq.com/",
+    "permissions": {
+      "http": [
+        "c.y.qq.com",
+        "i.y.qq.com",
+        "u.y.qq.com",
+        "y.qq.com"
+      ],
+      "media": [
+        "*.gtimg.cn",
+        "*.qpic.cn",
+        "*.qq.com",
+        "*.stream.qqmusic.qq.com",
+        "aqqmusic.tc.qq.com",
+        "dl.stream.qqmusic.qq.com",
+        "isure.stream.qqmusic.qq.com",
+        "y.gtimg.cn"
+      ],
+      "storage": false,
+      "login": true,
+      "cookieShare": [
+        {
+          "from": "y.qq.com",
+          "to": [
+            "c.y.qq.com",
+            "u.y.qq.com",
+            "i.y.qq.com"
+          ],
+          "names": [
+            "uin",
+            "qm_keyst",
+            "qqmusic_key",
+            "p_uin",
+            "wxuin",
+            "euin",
+            "psrf_qqopenid"
+          ]
+        }
+      ]
+    },
+    "capabilities": [
+      "play",
+      "search",
+      "charts",
+      "playlists",
+      "playlistDetail",
+      "lyrics",
+      "accountProfile",
+      "accountLogout"
+    ],
+    "settings": [],
+    "integrity": {
+      "files": {
+        "main.js": "sha256-v3EerOOkqmz+4rWg06QTyq/K55UOwAK/d2ArVhyXtOw="
+      }
+    },
+    "update": {
+      "url": "https://feyakit.github.io/idj-plugins/own/music-qq.idjplugin"
+    }
+  },
+  "files": {
+    "main.js": "// QQ 音乐 · iDuanJu idj1 外部音乐插件\nconst UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';\n// —— 登录态：QQ 音乐解析播放地址必须带登录 cookie（uin + qm_keyst）；免登录 vkey 一律返回空 purl ——\nfunction qqCookie() {\n  try {\n    const m = host.cookie && typeof host.cookie.get === 'function' ? host.cookie.get('https://y.qq.com/') : null;\n    if (m && typeof m === 'object') return m;\n  } catch (_) {}\n  return {};\n}\nfunction qqUin(m) {\n  const raw = String((m && (m.uin || m.wxuin || m.p_uin || '')) || '').trim();\n  const digits = raw.replace(/^o/, '').replace(/\\D/g, '');\n  return digits && digits !== '0' ? digits : '';\n}\nfunction qqKey(m) {\n  return String((m && (m.qm_keyst || m.qqmusic_key || '')) || '').trim();\n}\nfunction qqLoggedIn() {\n  const m = qqCookie();\n  return !!(qqUin(m) && qqKey(m));\n}\n\nconst CHARTS = [\n  [62, '飙升榜', '每天更新'],\n  [26, '热歌榜', '每天更新'],\n  [27, '新歌榜', '每天更新'],\n  [4, '流行指数榜', '每天更新']\n];\n\nfunction coverForAlbum(mid) {\n  return mid ? `https://y.gtimg.cn/music/photo_new/T002R500x500M000${mid}.jpg` : '';\n}\n\nasync function postMusicu(data) {\n  const opts = {\n    method: 'POST',\n    url: 'https://u.y.qq.com/cgi-bin/musicu.fcg',\n    direct: true,\n    headers: { 'User-Agent': UA, 'Referer': 'https://y.qq.com/', 'Content-Type': 'application/json' },\n    body: JSON.stringify(data),\n    responseType: 'json',\n    timeout: 15000\n  };\n  if (qqLoggedIn()) opts.cookies = qqCookie();   // 登录后带上 uin/qm_keyst，vkey 才会返回 purl\n  const r = await host.http.request(opts);\n  return (r.body && typeof r.body === 'object') ? r.body : {};\n}\n\nasync function getJson(url) {\n  const r = await host.http.request({\n    url,\n    direct: true,\n    headers: { 'User-Agent': UA, 'Referer': 'https://y.qq.com/' },\n    responseType: 'json',\n    timeout: 15000\n  });\n  return (r.body && typeof r.body === 'object') ? r.body : {};\n}\n\nfunction parseSong(s) {\n  if (!s) return null;\n  const mid = String(s.mid || s.songmid || '').trim();\n  const title = String(s.name || s.title || s.songname || '').trim();\n  if (!mid || !title) return null;\n  const singers = Array.isArray(s.singer) ? s.singer : [];\n  const artist = singers.map(x => x && x.name).filter(Boolean).join(' / ') || '未知歌手';\n  const al = s.album || {};\n  const alMid = String(al.mid || s.albummid || '');\n  const alName = String(al.name || s.albumname || '');\n  const pay = (s.pay && Number(s.pay.pay_play || s.pay.payplay || 0)) || 0;\n  return {\n    id: mid,\n    title,\n    artist,\n    album: alName,\n    cover: coverForAlbum(alMid),\n    duration: Math.max(30, Number(s.interval || 210)),\n    quality: pay === 1 ? 'VIP · 需登录' : 'SQ 无损',\n    entitlement: pay === 1 ? 'preview' : 'full',\n    artistId: (singers[0] && singers[0].mid) ? String(singers[0].mid) : '',\n    albumId: alMid,\n    lxPlatform: 'tx'\n  };\n}\n\nexport default {\n  async search({ keyword = '', limit = 20 }) {\n    const q = String(keyword || '').trim();\n    if (!q) return { items: [] };\n    try {\n      const o = await postMusicu({\n        comm: { ct: '19', cv: '1859', uin: '0' },\n        req: {\n          method: 'DoSearchForQQMusicDesktop',\n          module: 'music.search.SearchCgiService',\n          param: { grp: 1, num_per_page: Math.min(limit, 25), page_num: 1, query: q, search_type: 0 }\n        }\n      });\n      const list = o.req && o.req.data && o.req.data.body && o.req.data.body.song && o.req.data.body.song.list;\n      if (Array.isArray(list) && list.length) {\n        return { items: list.map(parseSong).filter(Boolean) };\n      }\n    } catch (_) {}\n    const sb = await getJson(`https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg?key=${encodeURIComponent(q)}&format=json`);\n    const arr = (sb.data && sb.data.song && Array.isArray(sb.data.song.itemlist)) ? sb.data.song.itemlist : [];\n    return {\n      items: arr.map(x => ({\n        id: String(x.mid || ''),\n        title: String(x.name || ''),\n        artist: String(x.singer || '未知歌手'),\n        album: '',\n        cover: '',\n        duration: 210,\n        quality: 'SQ',\n        entitlement: 'full',\n        lxPlatform: 'tx'\n      })).filter(x => x.id && x.title)\n    };\n  },\n\n  async charts() {\n    const items = [];\n    for (const [topId, fallbackName, freq] of CHARTS) {\n      try {\n        const o = await postMusicu({\n          comm: { cv: 4747474, ct: 24, format: 'json', inCharset: 'utf-8', outCharset: 'utf-8', uin: 0 },\n          detail: {\n            module: 'musicToplist.ToplistInfoServer',\n            method: 'GetDetail',\n            param: { topId, offset: 0, num: 30, period: '' }\n          }\n        });\n        const data = o.detail && o.detail.data;\n        const list = (data && Array.isArray(data.songInfoList)) ? data.songInfoList : [];\n        const tracks = list.map(parseSong).filter(Boolean);\n        if (!tracks.length) continue;\n        const meta = (data && data.data) || {};\n        items.push({\n          id: String(topId),\n          name: String(meta.title || fallbackName),\n          subtitle: freq,\n          updatedLabel: '更新于 ' + String(meta.updateTime || '今日'),\n          cover: (tracks[0] && tracks[0].cover) || '',\n          tracks\n        });\n      } catch (_) {}\n    }\n    return { items };\n  },\n\n  async playlists({ limit = 12 }) {\n    const o = await postMusicu({\n      comm: { ct: 24 },\n      recomPlaylist: {\n        method: 'get_hot_recommend',\n        param: { async: 1, cmd: 2 },\n        module: 'playlist.HotRecommendServer'\n      }\n    });\n    const list = o.recomPlaylist && o.recomPlaylist.data && Array.isArray(o.recomPlaylist.data.v_hot)\n      ? o.recomPlaylist.data.v_hot : [];\n    return {\n      personalized: false,\n      items: list.slice(0, limit).map(x => ({\n        id: String(x.content_id || ''),\n        name: String(x.title || ''),\n        subtitle: String(x.username || 'QQ 音乐精选'),\n        cover: String(x.cover || '').replace(/^http:\\/\\//i, 'https://'),\n        playCountText: x.listen_num ? (Math.round(Number(x.listen_num) / 10000) + '万') : ''\n      })).filter(x => x.id && x.name)\n    };\n  },\n\n  async playlistDetail({ id }) {\n    const o = await getJson(`https://c.y.qq.com/qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg?type=1&json=1&utf8=1&onlysong=0&disstid=${encodeURIComponent(id)}&format=json`);\n    const cd = Array.isArray(o.cdlist) ? o.cdlist[0] : null;\n    const songs = (cd && Array.isArray(cd.songlist)) ? cd.songlist : [];\n    return { id: String(id), name: String((cd && cd.dissname) || ''), tracks: songs.map(parseSong).filter(Boolean) };\n  },\n\n  async lyrics({ id }) {\n    if (!id) return { lrc: '' };\n    const o = await getJson(`https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=${encodeURIComponent(id)}&nobase64=1&format=json&g_tk=5381`);\n    return { lrc: String(o.lyric || ''), tlyric: String(o.trans || '') };\n  },\n\n  async play({ id, quality = 'lossless' }) {\n    const mid = String(id || '').trim();\n    if (!mid) return {};\n    const jar = qqCookie();\n    const uin = qqUin(jar);\n    const loggedIn = !!(uin && qqKey(jar));\n    const tiers = quality === 'standard'\n      ? [['M500', 'mp3', 'MP3 128k'], ['C400', 'm4a', 'AAC 96k']]\n      : (quality === 'exhigh'\n        ? [['M800', 'mp3', 'MP3 320k'], ['M500', 'mp3', 'MP3 128k'], ['C400', 'm4a', 'AAC 96k']]\n        : [['F000', 'flac', 'FLAC 无损'], ['M800', 'mp3', 'MP3 320k'], ['M500', 'mp3', 'MP3 128k'], ['C400', 'm4a', 'AAC 96k']]);\n\n    if (loggedIn) {\n      for (const [prefix, ext, label] of tiers) {\n        try {\n          // 与 App 内置解析一致：music.vkey.GetVkey / UrlGetVkey，必须带 uin 与登录 cookie\n          const o = await postMusicu({\n            comm: { ct: '19', cv: '1859', uin },\n            req_0: {\n              module: 'music.vkey.GetVkey',\n              method: 'UrlGetVkey',\n              param: { uin, filename: [`${prefix}${mid}${mid}.${ext}`], guid: '10000', songmid: [mid], songtype: [0], ctx: 0 }\n            }\n          });\n          const data = o.req_0 && o.req_0.data;\n          const info = data && Array.isArray(data.midurlinfo) ? data.midurlinfo[0] : null;\n          const purl = String((info && info.purl) || '').trim();\n          if (!purl) continue;\n          const sip = (Array.isArray(data.sip) && data.sip[0]) ? String(data.sip[0]) : 'https://ws.stream.qqmusic.qq.com/';\n          const base = sip.endsWith('/') ? sip : sip + '/';\n          const full = purl.startsWith('http') ? purl : base + purl.replace(/^\\//, '');\n          return {\n            url: full.replace(/^http:\\/\\//i, 'https://'),\n            quality: label,\n            entitlement: 'full',\n            headers: { Referer: 'https://y.qq.com/' }\n          };\n        } catch (_) {}\n      }\n    }\n\n    // 实测：免登录时 vkey 对所有曲目一律返回空 purl（result=104003），不是参数错误 —— 明确提示而不是静默返回 0 地址\n    host.log('QQ 音乐 play：' + (loggedIn ? '已登录但未取到播放地址（该曲目可能需要会员）' : '未登录，vkey 不返回地址'));\n    throw host.error('E_AUTH', loggedIn\n      ? 'QQ 音乐：这首暂时没有可用的播放地址（可能仅会员可听），可在播放页点「换源」'\n      : 'QQ 音乐：播放需要先登录（我的 → 插件管理 → QQ 音乐 → 登录）；免登录只能搜索和看榜单');\n  },\n\n  async accountProfile() {\n    try {\n      const o = await getJson('https://c.y.qq.com/rsc/fcgi-bin/fcg_get_profile_homepage.fcg?format=json&cid=205360838&reqfrom=1');\n      const creator = o.data && o.data.creator;\n      if (creator && creator.nick) {\n        return {\n          loggedIn: true,\n          id: String(creator.uin || ''),\n          nickname: String(creator.nick),\n          avatar: String(creator.headpic || '').replace(/^http:\\/\\//i, 'https://'),\n          subtitle: '已登录'\n        };\n      }\n    } catch (_) {}\n    return { loggedIn: false };\n  },\n\n  async accountLogout() {\n    return { ok: true };\n  }\n};\n"
+  }
+}
