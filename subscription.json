@@ -58,11 +58,11 @@
     {
       "id": "com.iduanju.hp.soop-shortvideo",
       "name": "SOOP 短视频",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "type": "shortdrama",
       "adult": true,
       "description": "SOOP 短视频（源自 Hentai-Park，含 18+ 内容） ｜ 来源：github.com/twobirdsfly/Hentai-Park",
-      "manifest": "packages/hp-soop-shortvideo.idjplugin"
+      "manifest": "own/hp-soop-shortvideo.idjplugin"
     },
     {
       "id": "com.iduanju.hp.swag-shortvideo",
@@ -112,29 +112,29 @@
     {
       "id": "com.iduanju.music.qq",
       "name": "QQ 音乐",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "type": "music",
       "adult": false,
       "description": "QQ 音乐外部插件：搜歌、官方榜单、推荐歌单、歌词翻译、网页登录与音频解析",
-      "manifest": "packages/music-qq.idjplugin"
+      "manifest": "own/music-qq.idjplugin"
     },
     {
       "id": "com.iduanju.music.catalog",
       "name": "全平台音乐目录（洛雪伴侣）",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "type": "music",
       "adult": false,
       "description": "免登录聚合网易云/QQ/酷狗/汽水四平台搜歌、热榜、推荐歌单与歌词，专为搭配洛雪自定义音源（.js）播放无损直链而设计",
-      "manifest": "packages/music-catalog.idjplugin"
+      "manifest": "own/music-catalog.idjplugin"
     },
     {
       "id": "com.iduanju.music.qishui",
       "name": "汽水音乐",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "type": "music",
       "adult": false,
       "description": "汽水音乐外部插件：官方热榜与歌单、原生扫码/网页登录、云歌单同步、歌词与高清音频直连解析",
-      "manifest": "packages/music-qishui.idjplugin"
+      "manifest": "own/music-qishui.idjplugin"
     },
     {
       "id": "com.iduanju.music.netease",
@@ -148,11 +148,11 @@
     {
       "id": "com.iduanju.music.kugou",
       "name": "酷狗音乐",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "type": "music",
       "adult": false,
       "description": "酷狗音乐外部插件：搜歌、官方榜单、精准歌词、网页登录与音频解析",
-      "manifest": "packages/music-kugou.idjplugin"
+      "manifest": "own/music-kugou.idjplugin"
     },
     {
       "id": "com.iduanju.hp.av123",
@@ -175,11 +175,11 @@
     {
       "id": "com.iduanju.hp.cam4",
       "name": "CAM4",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "type": "video",
       "adult": true,
       "description": "公开直播间 ｜ 来源：github.com/twobirdsfly/Hentai-Park",
-      "manifest": "packages/hp-cam4.idjplugin"
+      "manifest": "own/hp-cam4.idjplugin"
     },
     {
       "id": "com.iduanju.hp.camwhoresbay-recording",
@@ -319,20 +319,20 @@
     {
       "id": "com.iduanju.hp.soop",
       "name": "SOOP",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "type": "video",
       "adult": true,
       "description": "韩国性感舞蹈与比基尼直播，按原站标签筛选 ｜ 来源：github.com/twobirdsfly/Hentai-Park",
-      "manifest": "packages/hp-soop.idjplugin"
+      "manifest": "own/hp-soop.idjplugin"
     },
     {
       "id": "com.iduanju.hp.soop-recording",
       "name": "SOOP 录播",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "type": "video",
       "adult": true,
       "description": "SOOP 录播（源自 Hentai-Park，含 18+ 内容） ｜ 来源：github.com/twobirdsfly/Hentai-Park",
-      "manifest": "packages/hp-soop-recording.idjplugin"
+      "manifest": "own/hp-soop-recording.idjplugin"
     },
     {
       "id": "com.iduanju.hp.spankbang",
@@ -499,11 +499,11 @@
     {
       "id": "com.idj.bundled.komikindo",
       "name": "Komikindo",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "type": "comic",
       "adult": true,
       "description": "Komikindo（印尼语）成人漫画 / 同人 / 韩漫。图片需要 Referer，插件已处理。",
-      "manifest": "packages/komikindo.idjplugin"
+      "manifest": "own/komikindo.idjplugin"
     },
     {
       "id": "com.idj.bundled.manga18fx",
