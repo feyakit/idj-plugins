@@ -60,6 +60,23 @@ python3 scripts/build-subscription.py --check   # 只校验（id 重复 / manife
 没写的沿用官方值）；`remove` 里的 `id` 会被剔除。新增条目按 `extra.json` 里的顺序排在官方条目之后。
 订阅名固定为「i短剧插件订阅源（feyakit）」。
 
+`extra.json` 可用字段（全部可选）：
+
+```jsonc
+{
+  "name": "i短剧插件订阅源（feyakit）",   // 订阅显示名
+  "plugins": [ /* 新增或覆盖的插件条目，同 id 覆盖官方 */ ],
+  "remove": ["com.xxx.broken"],          // 要从订阅里剔除的 id
+  "cms": [                               // 额外采集站（App 会一并导入为片源）
+    {"key": "my_cms", "name": "某采集站", "api": "https://example.com/api.php/provide/vod", "adult": false}
+  ]
+}
+```
+
+客户端解析方式（App 源码 `state.rs::install_from_url` 实测）：订阅只要 `{name, plugins[], cms?}`，
+每个条目读 `manifest`（或 `url`）并用**订阅地址**做 `Url::join`，所以 `manifest` 写相对路径即可；
+`cms` 为空时本脚本不输出该键，形状与上游保持一致。
+
 ## 以后怎么加自己的插件
 
 **情况 A：全新的插件**

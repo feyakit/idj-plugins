@@ -218,6 +218,27 @@ def main(argv: list[str] | None = None) -> int:
 
     name = args.name or str(extra.get("name") or "") or DEFAULT_NAME
     subscription = {"name": name, "plugins": entries}
+
+    # cms（采集站）条目：官方没有就留空，不输出该键以保持与上游一致的形状
+    cms: list[dict] = []
+    seen_api: set[str] = set()
+    for src, label in ((upstream, "upstream.json"), (extra, "extra.json")):
+        items = src.get("cms") or []
+        if not isinstance(items, list):
+            report.error(f"{label} 的 cms 必须是数组")
+            continue
+        for c in items:
+            if not isinstance(c, dict) or not c.get("api"):
+                report.error(f"{label} 的 cms 条目缺少 api")
+                continue
+            api = str(c["api"])
+            if api in seen_api:
+                continue
+            seen_api.add(api)
+            cms.append(dict(c))
+    if cms:
+        subscription["cms"] = cms
+
     text = json.dumps(subscription, ensure_ascii=False, indent=2) + "\n"
 
     report.emit()
