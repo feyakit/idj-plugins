@@ -1,0 +1,48 @@
+name: Sync upstream & rebuild subscription
+
+on:
+  schedule:
+    # 每天 19:37 UTC = 03:37 北京时间
+    - cron: "37 19 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "extra.json"
+      - "own/**"
+      - "scripts/**"
+      - ".github/workflows/sync.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-subscription
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sync official subscription + packages
+        if: github.event_name != 'push'
+        run: python3 scripts/sync-upstream.py
+
+      - name: Build merged subscription.json
+        run: python3 scripts/build-subscription.py
+
+      - name: Commit and push if changed
+        run: |
+          if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard)" ]; then
+            echo "没有变化，跳过提交"
+            exit 0
+          fi
+          TOTAL=$(python3 -c "import json;print(len(json.load(open('subscription.json'))['plugins']))")
+          TYPES=$(python3 -c "import json;d=json.load(open('subscription.json'));import collections;print(dict(sorted(collections.Counter(p['type'] for p in d['plugins']).items())))")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore(sync): 同步官方订阅（共 ${TOTAL} 条 ${TYPES}）" -m "source: my-name-is-alan/idj-plugins · $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push

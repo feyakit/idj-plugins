@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>i短剧插件订阅源（feyakit）</title>
+<style>
+  :root{
+    --bg:#0c0d0f;--card:#16181c;--card2:#1d2026;--line:#272b32;
+    --fg:#eceff4;--muted:#8b93a1;--accent:#ff4d4f;--ok:#3ecf8e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1080px;margin:0 auto;padding:32px 18px 64px}
+  h1{font-size:22px;margin:0 0 6px;letter-spacing:.5px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 22px}
+  .urls{display:grid;gap:8px;margin-bottom:22px}
+  .url{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .url b{font-size:12px;color:var(--muted);font-weight:600;min-width:96px}
+  .url code{flex:1;font-size:12.5px;color:#c9d1d9;overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .url button{background:var(--accent);color:#fff;border:0;border-radius:7px;padding:6px 11px;font-size:12px;cursor:pointer}
+  .url button:active{transform:scale(.97)}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 16px}
+  input[type=search]{flex:1;min-width:180px;background:var(--card2);border:1px solid var(--line);color:var(--fg);border-radius:9px;padding:9px 12px;font-size:13px;outline:none}
+  input[type=search]:focus{border-color:#3a4150}
+  .pill{background:var(--card);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer}
+  .pill.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+  .p{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 14px;display:flex;flex-direction:column;gap:5px}
+  .p h3{margin:0;font-size:14.5px;font-weight:600;display:flex;gap:6px;align-items:center}
+  .p .meta{font-size:11.5px;color:var(--muted);font-family:ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+  .p p{margin:2px 0 0;font-size:12.5px;color:#b7bfcb;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .tag{font-size:10.5px;padding:1px 6px;border-radius:5px;background:#232830;color:#9aa4b2;font-weight:500}
+  .tag.a{background:#3a1d20;color:#ff8b8d}
+  .tag.v{background:#1e2a22;color:#7fd6a4}
+  .none{color:var(--muted);font-size:13px;padding:20px 0}
+  footer{margin-top:34px;color:var(--muted);font-size:12px;line-height:1.9}
+  a{color:#8ab4f8}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>i短剧插件订阅源（feyakit）</h1>
+  <p class="sub" id="stat">加载中…</p>
+
+  <div class="urls">
+    <div class="url"><b>GitHub Pages</b><code>https://feyakit.github.io/idj-plugins/subscription.json</code><button data-copy>复制</button></div>
+    <div class="url"><b>jsDelivr</b><code>https://cdn.jsdelivr.net/gh/feyakit/idj-plugins@main/subscription.json</code><button data-copy>复制</button></div>
+    <div class="url"><b>raw</b><code>https://raw.githubusercontent.com/feyakit/idj-plugins/main/subscription.json</code><button data-copy>复制</button></div>
+  </div>
+
+  <div class="bar">
+    <input type="search" id="q" placeholder="搜索插件名 / id / 说明…">
+    <button class="pill on" data-type="">全部</button>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="none" id="none" hidden>没有匹配的插件</div>
+
+  <footer>
+    订阅地址加进 i短剧 App：<b>我的 → 插件管理 → 添加订阅地址</b>。<br>
+    插件内容版权归上游作者所有，来源 <a href="https://github.com/my-name-is-alan/idj-plugins">my-name-is-alan/idj-plugins</a>；本仓仅镜像与合并，详见 README。<br>
+    仓库：<a href="https://github.com/feyakit/idj-plugins">github.com/feyakit/idj-plugins</a>
+  </footer>
+</div>
+<script>
+const TYPE_LABEL = {shortdrama:"短剧", video:"视频", comic:"漫画", music:"音乐"};
+const ORDER = ["shortdrama","video","comic","music"];
+let plugins = [], filter = "";
+
+document.querySelectorAll("[data-copy]").forEach(btn => {
+  btn.onclick = async () => {
+    const text = btn.previousElementSibling.textContent.trim();
+    try { await navigator.clipboard.writeText(text); } catch { 
+      const r = document.createRange(); r.selectNodeContents(btn.previousElementSibling);
+      const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand("copy"); s.removeAllRanges();
+    }
+    const old = btn.textContent; btn.textContent = "已复制"; setTimeout(()=>btn.textContent=old, 1200);
+  };
+});
+
+function esc(s){ return String(s??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+function render(){
+  const q = document.getElementById("q").value.trim().toLowerCase();
+  const list = plugins.filter(p =>
+    (!filter || p.type === filter) &&
+    (!q || `${p.name} ${p.id} ${p.description}`.toLowerCase().includes(q))
+  );
+  document.getElementById("grid").innerHTML = list.map(p => `
+    <article class="p">
+      <h3>${esc(p.name)}<span class="tag v">v${esc(p.version)}</span>${p.adult?'<span class="tag a">18+</span>':''}</h3>
+      <div class="meta">${esc(p.id)} · <span class="tag">${esc(TYPE_LABEL[p.type]||p.type)}</span></div>
+      <p>${esc(p.description)}</p>
+    </article>`).join("");
+  document.getElementById("none").hidden = list.length > 0;
+}
+
+document.getElementById("q").oninput = render;
+
+fetch("subscription.json", {cache:"no-cache"})
+  .then(r => r.json())
+  .then(data => {
+    plugins = data.plugins || [];
+    const counts = {};
+    plugins.forEach(p => counts[p.type] = (counts[p.type]||0)+1);
+    const parts = ORDER.filter(t => counts[t]).map(t => `${TYPE_LABEL[t]||t} ${counts[t]}`);
+    document.getElementById("stat").textContent = `${data.name} · 共 ${plugins.length} 个插件（${parts.join(" / ")}）`;
+    const bar = document.querySelector(".bar");
+    ORDER.filter(t => counts[t]).forEach(t => {
+      const b = document.createElement("button");
+      b.className = "pill"; b.dataset.type = t;
+      b.textContent = `${TYPE_LABEL[t]} ${counts[t]}`;
+      b.onclick = () => { filter = t; document.querySelectorAll(".pill").forEach(x=>x.classList.toggle("on", x.dataset.type===t)); render(); };
+      bar.appendChild(b);
+    });
+    document.querySelector('.pill[data-type=""]').onclick = () => {
+      filter = ""; document.querySelectorAll(".pill").forEach(x=>x.classList.toggle("on", x.dataset.type===""));
+      render();
+    };
+    render();
+  })
+  .catch(e => { document.getElementById("stat").textContent = "订阅清单加载失败：" + e.message; });
+</script>
+</body>
+</html>
