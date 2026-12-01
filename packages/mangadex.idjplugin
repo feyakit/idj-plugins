@@ -1,0 +1,51 @@
+{
+  "manifest": {
+    "schema": 1,
+    "id": "com.iduanju.comic.mangadex",
+    "name": "MangaDex",
+    "version": "1.0.1",
+    "author": {
+      "name": "iDuanJu"
+    },
+    "description": "MangaDex 官方公开 API · 仅全年龄/轻度分级 · 中文与英文章节",
+    "type": "comic",
+    "adult": false,
+    "language": [
+      "zh",
+      "en"
+    ],
+    "minAppVersion": "1.6",
+    "entry": "main.js",
+    "permissions": {
+      "http": [
+        "api.mangadex.org"
+      ],
+      "media": [
+        "uploads.mangadex.org",
+        "*.mangadex.network",
+        "api.mangadex.org"
+      ],
+      "storage": false,
+      "login": false
+    },
+    "capabilities": [
+      "home",
+      "category",
+      "search",
+      "detail",
+      "pages"
+    ],
+    "settings": [],
+    "integrity": {
+      "files": {
+        "main.js": "sha256-vB8yDoUkyKaPzel61BHjknYpKjhZejnU1gH9sReCPU0="
+      }
+    },
+    "update": {
+      "url": "https://my-name-is-alan.github.io/idj-plugins/packages/mangadex.idjplugin"
+    }
+  },
+  "files": {
+    "main.js": "// MangaDex · iDuanJu idj1 外部漫画插件（官方公开 API，仅 safe/suggestive）\nconst API = 'https://api.mangadex.org';\nconst RATINGS = 'contentRating%5B%5D=safe&contentRating%5B%5D=suggestive';\nconst LANGS = ['zh', 'zh-hk', 'en'];\nconst HDRS = { 'User-Agent': 'iDuanJu/1.6 (MangaDex API plugin)' };\nconst CATEGORIES = [\n  ['followedCount', '热门'],\n  ['latestUploadedChapter', '最近更新'],\n  ['createdAt', '新作'],\n  ['rating', '高分']\n].map(([id, name]) => ({ id, name }));\n\nasync function getJson(url) {\n  const r = await host.http.request({ url, headers: HDRS, responseType: 'json', timeout: 15000 });\n  if (r.status < 200 || r.status >= 300 || !r.body || typeof r.body !== 'object') {\n    throw host.error('E_HTTP', 'MangaDex HTTP ' + r.status);\n  }\n  return r.body;\n}\n\nfunction pickTitle(attrs) {\n  const t = (attrs && attrs.title) || {};\n  const alts = {};\n  for (const d of ((attrs && attrs.altTitles) || [])) {\n    if (!d || typeof d !== 'object') continue;\n    for (const k of Object.keys(d)) { if (!alts[k]) alts[k] = d[k]; }\n  }\n  for (const k of ['zh', 'zh-hk']) {\n    if (t[k] || alts[k]) return String(t[k] || alts[k]);\n  }\n  const first = Object.keys(t).length ? t[Object.keys(t)[0]] : '';\n  return String(t.en || t['ja-ro'] || first || alts.en || '?');\n}\n\nfunction parseItem(d) {\n  if (!d || !d.id || !d.attributes) return null;\n  const a = d.attributes;\n  if (a.contentRating && a.contentRating !== 'safe' && a.contentRating !== 'suggestive') return null;\n  const rels = Array.isArray(d.relationships) ? d.relationships : [];\n  let coverFile = '', author = '';\n  for (const r of rels) {\n    if (r.type === 'cover_art' && r.attributes && r.attributes.fileName && !coverFile) coverFile = r.attributes.fileName;\n    if (r.type === 'author' && r.attributes && r.attributes.name && !author) author = r.attributes.name;\n  }\n  const tags = (Array.isArray(a.tags) ? a.tags : [])\n    .map(tg => tg && tg.attributes && tg.attributes.name && tg.attributes.name.en)\n    .filter(Boolean).slice(0, 6);\n  return {\n    id: String(d.id),\n    title: pickTitle(a),\n    cover: coverFile ? `https://uploads.mangadex.org/covers/${d.id}/${coverFile}.256.jpg` : '',\n    coverHeaders: HDRS,\n    author,\n    tags,\n    remarks: a.lastChapter ? ('第' + a.lastChapter + '话') : ''\n  };\n}\n\nfunction parseList(o) {\n  const data = Array.isArray(o && o.data) ? o.data : [];\n  const items = data.map(parseItem).filter(Boolean);\n  const total = Number((o && o.total) || 0), off = Number((o && o.offset) || 0);\n  return { items, hasMore: off + data.length < total };\n}\n\nexport default {\n  async home() {\n    const o = await getJson(`${API}/manga?limit=30&offset=0&${RATINGS}&includes%5B%5D=cover_art&includes%5B%5D=author&availableTranslatedLanguage%5B%5D=zh&availableTranslatedLanguage%5B%5D=zh-hk&order%5BfollowedCount%5D=desc`);\n    const r = parseList(o);\n    return { categories: CATEGORIES, items: r.items, hasMore: r.hasMore };\n  },\n\n  async category({ id = 'followedCount', page = 1 }) {\n    const off = Math.max(0, (page - 1) * 30);\n    const o = await getJson(`${API}/manga?limit=30&offset=${off}&${RATINGS}&includes%5B%5D=cover_art&includes%5B%5D=author&availableTranslatedLanguage%5B%5D=zh&availableTranslatedLanguage%5B%5D=zh-hk&order%5B${encodeURIComponent(id)}%5D=desc`);\n    return parseList(o);\n  },\n\n  async search({ keyword = '', page = 1 }) {\n    const q = String(keyword || '').trim();\n    if (!q) return { items: [], hasMore: false };\n    const off = Math.max(0, (page - 1) * 30);\n    const o = await getJson(`${API}/manga?limit=30&offset=${off}&title=${encodeURIComponent(q)}&${RATINGS}&includes%5B%5D=cover_art&includes%5B%5D=author&order%5Brelevance%5D=desc`);\n    return parseList(o);\n  },\n\n  async detail({ id }) {\n    const o = await getJson(`${API}/manga/${encodeURIComponent(id)}?includes%5B%5D=cover_art&includes%5B%5D=author`);\n    const item = parseItem(o.data) || { id: String(id), title: '' };\n    const a = (o.data && o.data.attributes) || {};\n    const dObj = a.description || {};\n    const desc = String(dObj.zh || dObj['zh-hk'] || dObj.en || '').trim();\n\n    const feed = [];\n    let off = 0;\n    const langQ = LANGS.map(l => 'translatedLanguage%5B%5D=' + encodeURIComponent(l)).join('&');\n    while (off < 2000) {\n      const f = await getJson(`${API}/manga/${encodeURIComponent(id)}/feed?limit=500&offset=${off}&${langQ}&${RATINGS}&order%5Bvolume%5D=asc&order%5Bchapter%5D=asc`);\n      const arr = Array.isArray(f.data) ? f.data : [];\n      for (const x of arr) feed.push(x);\n      off += arr.length;\n      if (off >= Number(f.total || 0) || !arr.length) break;\n    }\n\n    const best = {};\n    for (const c of feed) {\n      const ca = c && c.attributes;\n      if (!c || !c.id || !ca || Number(ca.pages || 0) <= 0 || ca.externalUrl) continue;\n      const ch = String(ca.chapter || '');\n      const lang = String(ca.translatedLanguage || '');\n      const rank = LANGS.indexOf(lang) >= 0 ? LANGS.indexOf(lang) : 9;\n      const key = ch || String(c.id);\n      const t = String(ca.title || '').trim();\n      const title = (ch ? ('第' + ch + '话') : '单话') + (t ? (' ' + t) : '') + (lang === 'en' ? ' (EN)' : '');\n      const num = ch && !isNaN(Number(ch)) ? Number(ch) : 1e9;\n      if (best[key] && best[key].rank <= rank) continue;\n      best[key] = { rank, id: String(c.id), name: title, num };\n    }\n    const chapters = Object.values(best).sort((x, y) => x.num - y.num).map(x => ({ id: x.id, name: x.name }));\n    return {\n      title: item.title,\n      cover: item.cover,\n      coverHeaders: HDRS,\n      author: item.author || '',\n      tags: item.tags || [],\n      desc,\n      status: String(a.status || ''),\n      chapters\n    };\n  },\n\n  async pages({ chapterId }) {\n    const o = await getJson(`${API}/at-home/server/${encodeURIComponent(chapterId)}`);\n    const base = String(o.baseUrl || '').replace(/\\/$/, '');\n    const ch = o.chapter || {};\n    const hash = String(ch.hash || '');\n    const files = (Array.isArray(ch.dataSaver) && ch.dataSaver.length) ? ch.dataSaver : (Array.isArray(ch.data) ? ch.data : []);\n    const mode = (Array.isArray(ch.dataSaver) && ch.dataSaver.length) ? 'data-saver' : 'data';\n    if (!base || !hash || !files.length) throw host.error('E_NOT_FOUND', '本章暂无图片');\n    return {\n      images: files.map(f => ({ url: `${base}/${mode}/${hash}/${f}` })),\n      headers: HDRS\n    };\n  }\n};\n"
+  }
+}

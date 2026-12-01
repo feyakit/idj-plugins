@@ -1,0 +1,72 @@
+{
+  "manifest": {
+    "schema": 1,
+    "id": "com.iduanju.music.kugou",
+    "name": "酷狗音乐",
+    "version": "1.0.0",
+    "author": {
+      "name": "iDuanJu"
+    },
+    "description": "酷狗音乐外部插件：搜歌、官方榜单、精准歌词、网页登录与音频解析",
+    "type": "music",
+    "adult": false,
+    "language": [
+      "zh"
+    ],
+    "minAppVersion": "1.6",
+    "entry": "main.js",
+    "loginUrl": "https://www.kugou.com/",
+    "permissions": {
+      "http": [
+        "www.kugou.com",
+        "m.kugou.com",
+        "mobilecdn.kugou.com",
+        "mobilecdnbj.kugou.com",
+        "lyrics.kugou.com",
+        "wwwapi.kugou.com"
+      ],
+      "media": [
+        "*.kugou.com",
+        "*.kgimg.com",
+        "*.kugou.net"
+      ],
+      "storage": false,
+      "login": true,
+      "cookieShare": [
+        {
+          "from": "www.kugou.com",
+          "to": [
+            "wwwapi.kugou.com",
+            "m.kugou.com"
+          ],
+          "names": [
+            "t",
+            "KugooID",
+            "kg_mid",
+            "kg_dfid"
+          ]
+        }
+      ]
+    },
+    "capabilities": [
+      "play",
+      "search",
+      "charts",
+      "lyrics",
+      "accountProfile",
+      "accountLogout"
+    ],
+    "settings": [],
+    "integrity": {
+      "files": {
+        "main.js": "sha256-DlpU+3UM832Hj6CW9JrQhnoDROOTPI+fUsmzuMwBwU0="
+      }
+    },
+    "update": {
+      "url": "https://my-name-is-alan.github.io/idj-plugins/packages/music-kugou.idjplugin"
+    }
+  },
+  "files": {
+    "main.js": "// 酷狗音乐 · iDuanJu idj1 外部音乐插件\nconst UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';\nconst CHARTS = [\n  [8888, '酷狗 TOP500', '每天更新'],\n  [6666, '酷狗飙升榜', '每天更新'],\n  [31308, '华语新歌榜', '每天更新']\n];\n\nasync function getJson(url, headers) {\n  const r = await host.http.request({\n    url,\n    direct: true,\n    headers: Object.assign({ 'User-Agent': UA }, headers || {}),\n    responseType: 'json',\n    timeout: 15000\n  });\n  return (r.body && typeof r.body === 'object') ? r.body : {};\n}\n\nfunction httpsUrl(u) {\n  return String(u || '').trim().replace('{size}', '400').replace(/^http:\\/\\//i, 'https://');\n}\n\nexport default {\n  async search({ keyword = '', limit = 15 }) {\n    const q = String(keyword || '').trim();\n    if (!q) return { items: [] };\n    const o = await getJson(`https://mobilecdn.kugou.com/api/v3/search/song?format=json&keyword=${encodeURIComponent(q)}&page=1&pagesize=${Math.min(limit, 25)}`);\n    const info = (o.data && Array.isArray(o.data.info)) ? o.data.info : [];\n    return {\n      items: info.map(s => {\n        const hash = String(s.hash || '').trim();\n        const title = String(s.songname || '').trim();\n        if (!hash || !title) return null;\n        return {\n          id: hash,\n          title,\n          artist: String(s.singername || '未知歌手'),\n          album: String(s.album_name || ''),\n          cover: '',\n          duration: Math.max(30, Number(s.duration || 210)),\n          quality: 'HQ / 换源',\n          entitlement: 'full',\n          extraHash: hash,\n          albumId: String(s.album_id || ''),\n          lxPlatform: 'kg'\n        };\n      }).filter(Boolean)\n    };\n  },\n\n  async charts() {\n    const items = [];\n    for (const [rankId, name, freq] of CHARTS) {\n      try {\n        const o = await getJson(`https://mobilecdnbj.kugou.com/api/v3/rank/song?rankid=${rankId}&page=1&pagesize=30&plat=0&version=9108`);\n        const info = (o.data && Array.isArray(o.data.info)) ? o.data.info : [];\n        const tracks = info.map(s => {\n          const hash = String(s.hash || '').trim();\n          const fn = String(s.filename || '').trim();\n          if (!hash || !fn) return null;\n          const parts = fn.split(' - ');\n          const artist = parts.length >= 2 ? parts[0].trim() : '未知歌手';\n          const title = parts.length >= 2 ? parts.slice(1).join(' - ').trim() : fn;\n          return {\n            id: hash,\n            title,\n            artist,\n            album: String(s.remark || ''),\n            cover: httpsUrl(s.album_sizable_cover || ''),\n            duration: Math.max(30, Number(s.duration || 210)),\n            quality: 'HQ',\n            entitlement: 'full',\n            extraHash: hash,\n            albumId: String(s.album_id || ''),\n            lxPlatform: 'kg'\n          };\n        }).filter(Boolean);\n        if (!tracks.length) continue;\n        items.push({\n          id: String(rankId),\n          name,\n          subtitle: freq,\n          updatedLabel: '每日更新 · ' + freq,\n          cover: (tracks[0] && tracks[0].cover) || '',\n          tracks\n        });\n      } catch (_) {}\n    }\n    return { items };\n  },\n\n  async lyrics({ id, title = '', artist = '', extraHash = '' }) {\n    const hash = String(extraHash || id || '').trim();\n    const kw = encodeURIComponent(`${artist}-${title}`);\n    const url = hash\n      ? `https://lyrics.kugou.com/search?ver=1&man=yes&client=pc&hash=${encodeURIComponent(hash)}&keyword=${kw}`\n      : `https://lyrics.kugou.com/search?ver=1&man=yes&client=pc&keyword=${kw}`;\n    const s = await getJson(url);\n    const cand = Array.isArray(s.candidates) ? s.candidates[0] : null;\n    if (!cand || !cand.id || !cand.accesskey) return { lrc: '' };\n    const dl = await getJson(`https://lyrics.kugou.com/download?ver=1&client=pc&id=${encodeURIComponent(cand.id)}&accesskey=${encodeURIComponent(cand.accesskey)}&fmt=lrc&charset=utf8`);\n    const content = String(dl.content || '').trim();\n    if (!content) return { lrc: '' };\n    return { lrc: host.codec.base64Decode(content) };\n  },\n\n  async play({ id, extraHash = '' }) {\n    const hash = String(extraHash || id || '').trim();\n    if (!hash) return {};\n    try {\n      const o = await getJson(`https://m.kugou.com/app/i/getSongInfo.php?cmd=playInfo&hash=${encodeURIComponent(hash)}`, { Referer: 'https://m.kugou.com/' });\n      const u = String(o.url || (Array.isArray(o.backup_url) && o.backup_url[0]) || '').trim();\n      if (u) {\n        return {\n          url: u.replace(/^http:\\/\\//i, 'https://'),\n          quality: 'MP3 128k',\n          entitlement: Number(o.privilege || 0) >= 8 ? 'preview' : 'full'\n        };\n      }\n    } catch (_) {}\n    return {};\n  },\n\n  async accountProfile() {\n    try {\n      const o = await getJson('https://wwwapi.kugou.com/yy/index.php?r=user/getinfo', { Referer: 'https://www.kugou.com/' });\n      const d = o.data || {};\n      if (d.nickname) {\n        return {\n          loggedIn: true,\n          id: String(d.userid || ''),\n          nickname: String(d.nickname),\n          avatar: httpsUrl(d.pic || ''),\n          subtitle: '已登录'\n        };\n      }\n    } catch (_) {}\n    return { loggedIn: false };\n  },\n\n  async accountLogout() {\n    return { ok: true };\n  }\n};\n"
+  }
+}

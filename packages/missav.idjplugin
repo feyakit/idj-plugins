@@ -1,0 +1,63 @@
+{
+  "manifest": {
+    "schema": 1,
+    "id": "com.idj.bundled.missav",
+    "name": "MissAV",
+    "version": "1.0.1",
+    "author": {
+      "name": "i短剧"
+    },
+    "description": "MissAV · HLS 1080P/720P/480P（5 镜像自动探测，c.surrit.com 直连播放）",
+    "type": "video",
+    "adult": true,
+    "language": [
+      "zh"
+    ],
+    "minAppVersion": "1.5",
+    "entry": "main.js",
+    "permissions": {
+      "http": [
+        "missav.fans",
+        "missav.media",
+        "missav.ai",
+        "missav.ws",
+        "missav.live",
+        "surrit.mrstcdn.store",
+        "*.mrstcdn.store",
+        "c.surrit.com",
+        "*.surrit.com"
+      ],
+      "media": [
+        "surrit.mrstcdn.store",
+        "fourhoi.mrstcdn.store",
+        "fourhoi.com",
+        "*.mrstcdn.store",
+        "*.fourhoi.com",
+        "*.surrit.com",
+        "c.surrit.com"
+      ],
+      "cloudflare": true,
+      "storage": false,
+      "login": false
+    },
+    "capabilities": [
+      "home",
+      "category",
+      "search",
+      "detail",
+      "play"
+    ],
+    "settings": [],
+    "integrity": {
+      "files": {
+        "main.js": "sha256-QVmc29YOIDZQsz2zXZItIlTJ2mVQV6bbDjgwF0jZaKY="
+      }
+    },
+    "update": {
+      "url": "https://my-name-is-alan.github.io/idj-plugins/packages/missav.idjplugin"
+    }
+  },
+  "files": {
+    "main.js": "const BLOCKED = [\n  'underage','under age','minor ','minors','preteen','pre-teen','child','kid ','kids','loli','shota',\n  'schoolgirl','school girl','jailbait','rape','raped','forced','non-consensual','nonconsensual','non consent',\n  'drugged','unconscious','sleeping','passed out','hidden cam','hidden camera','spy cam','upskirt',\n  '未成年','幼女','萝莉','蘿莉','中学生','中學生','小学生','小學生','强奸','強姦','强暴','迷奸','迷姦','偷拍','下药','下藥'\n];\nfunction safeTitle(t) {\n  const s = ' ' + String(t || '').toLowerCase() + ' ';\n  for (let i = 0; i < BLOCKED.length; i++) if (s.indexOf(BLOCKED[i]) >= 0) return false;\n  return true;\n}\nfunction unescapeHtml(s) {\n  return String(s || '')\n    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')\n    .replace(/&quot;/g, '\"').replace(/&#0?39;/g, \"'\").replace(/&#x27;/gi, \"'\")\n    .replace(/&nbsp;/g, ' ').replace(/\\\\\\//g, '/');\n}\nfunction cleanText(s) {\n  return unescapeHtml(String(s || '').replace(/<[^>]*>/g, ' ')).replace(/\\s+/g, ' ').trim();\n}\nfunction absUrl(base, u) {\n  u = unescapeHtml(u).trim();\n  if (!u || /^(?:data|javascript|about):/i.test(u)) return '';\n  if (u.startsWith('//')) return 'https:' + u;\n  if (/^http:\\/\\//i.test(u)) return 'https://' + u.slice(7);\n  if (/^https:\\/\\//i.test(u)) return u;\n  return host.url.resolve(base.endsWith('/') ? base : base + '/', u);\n}\nfunction pageNum(p) { const n = Number(p); return Number.isFinite(n) && n > 0 ? Math.floor(n) : 1; }\nfunction balancedArray(marker, h) {\n  const idx = h.indexOf(marker);\n  if (idx < 0) return null;\n  const open = h.indexOf('[', idx + marker.length);\n  if (open < 0) return null;\n  let depth = 0, inStr = false, esc = false;\n  for (let i = open; i < h.length; i++) {\n    const c = h[i];\n    if (inStr) {\n      if (esc) esc = false;\n      else if (c === '\\\\') esc = true;\n      else if (c === '\"') inStr = false;\n    } else if (c === '\"') inStr = true;\n    else if (c === '[') depth++;\n    else if (c === ']') { depth--; if (depth === 0) return h.slice(open, i + 1); }\n  }\n  return null;\n}\nfunction fmtPage(tpl, page) {\n  const parts = tpl.split('|');\n  const s = page <= 1 ? parts[0] : (parts.length > 1 ? parts[1] : parts[0]);\n  return s.replace(/\\{p0\\}/g, String(Math.max(0, page - 1))).replace(/\\{p\\}/g, String(Math.max(1, page)));\n}\nfunction lastMonth() {\n  const d = new Date();\n  d.setUTCMonth(d.getUTCMonth() - 1);\n  const m = String(d.getUTCMonth() + 1).padStart(2, '0');\n  return d.getUTCFullYear() + '-' + m;\n}\nfunction toBase(n, base) {\n  const digits = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';\n  if (n === 0) return '0';\n  let s = '';\n  while (n > 0) { s = digits[n % base] + s; n = Math.floor(n / base); }\n  return s;\n}\nfunction unpackOne(script) {\n  const m = script.match(/eval\\(function\\(p,a,c,k,e,d\\)\\{[\\s\\S]*?\\}\\('([\\s\\S]*?)',\\s*(\\d+),\\s*(\\d+),\\s*'([^']*)'\\s*\\.split\\('\\|'\\)/);\n  if (!m) return null;\n  const a = parseInt(m[2], 10), c = parseInt(m[3], 10);\n  if (!(a > 1 && a <= 62 && c >= 0 && c <= 200000)) return null;\n  const keys = m[4].split('|');\n  const lookup = {};\n  for (let i = 0; i < c; i++) {\n    const k = toBase(i, a);\n    lookup[k] = (i < keys.length && keys[i]) ? keys[i] : k;\n  }\n  return m[1].replace(/\\b(\\w+)\\b/g, (w) => lookup[w] || w).replace(/\\\\'/g, \"'\");\n}\nfunction unpackedScripts(html) {\n  const out = [];\n  const re = /<script[^>]*>([\\s\\S]*?)<\\/script>/gi;\n  let m;\n  while ((m = re.exec(html)) !== null) {\n    if (m[1].indexOf('eval(function(p,a,c,k,e,d)') >= 0) {\n      const u = unpackOne(m[1]);\n      if (u) out.push(u);\n    }\n  }\n  return out;\n}\nconst MIRRORS = ['https://missav.live', 'https://missav.ai', 'https://missav.ws', 'https://missav.fans', 'https://missav.media'];\nconst UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';\nconst FALLBACK_VIDEO_HOSTS = ['c.surrit.com', 'surrit.mrstcdn.store'];\nconst COVER_HOST = 'fourhoi.mrstcdn.store';\nconst CATS = [\n  { id: 'today-hot', name: '今日热门', path: '/dm298/cn/today-hot', isRank: true },\n  { id: 'weekly-hot', name: '本周热门', path: '/dm170/cn/weekly-hot', isRank: true },\n  { id: 'monthly-hot', name: '月度热门', path: '/dm266/cn/monthly-hot', isRank: true },\n  { id: 'chinese-subtitle', name: '中文字幕', path: '/dm278/cn/chinese-subtitle?sort=released_at' },\n  { id: 'release', name: '最新发布', path: '/dm632/cn/release?sort=released_at' },\n  { id: 'new', name: '最近更新', path: '/dm539/cn/new' },\n  { id: 'uncensored-leak', name: '无码流出', path: '/dm816/cn/uncensored-leak?sort=released_at' },\n  { id: 'fc2', name: 'FC2', path: '/dm473/cn/fc2?sort=released_at' },\n  { id: 'siro', name: 'SIRO 素人', path: '/dm36/cn/siro?sort=released_at' },\n  { id: 'madou', name: '麻豆', path: '/dm63/cn/madou?sort=released_at' },\n];\nlet activeMirror = MIRRORS[0];\n\nasync function getPage(path) {\n  const order = [activeMirror].concat(MIRRORS.filter(m => m !== activeMirror));\n  let lastErr = null;\n  for (const base of order) {\n    try {\n      const url = /^https?:\\/\\//i.test(path) ? path : base + path;\n      const res = await host.http.request({ url, headers: { 'User-Agent': UA, 'Referer': base + '/', 'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.6' }, timeout: 15000 });\n      if (res.status >= 200 && res.status < 300 && res.body && res.body.length > 2000) {\n        activeMirror = base;\n        return { body: res.body, base, url: res.url || url };\n      }\n      lastErr = host.error('E_HTTP', 'HTTP ' + res.status);\n    } catch (e) { lastErr = e; }\n  }\n  throw lastErr || host.error('E_NETWORK', 'MissAV 所有镜像均不可达');\n}\nfunction fixCover(raw, id, kind) {\n  let u = String(raw || '').trim();\n  if (!u || u.startsWith('data:') || u.endsWith('.mp4')) u = '';\n  if (u.indexOf('//fourhoi.com/') >= 0) u = u.replace('//fourhoi.com/', '//' + COVER_HOST + '/');\n  if (!u && id) u = 'https://' + COVER_HOST + '/' + id.toLowerCase() + '/' + (kind || 'cover-t') + '.jpg';\n  return u;\n}\nfunction pagePath(path, p) { return p > 1 ? path + (path.indexOf('?') >= 0 ? '&' : '?') + 'page=' + p : path; }\nfunction parseList(h, base, page) {\n  const items = [], seen = {};\n  const chunks = h.split('class=\"thumbnail').slice(1);\n  for (const chunk of chunks) {\n    const card = chunk.slice(0, 6000);\n    const hm = card.match(/<a\\s+href=\"([^\"]+)\"/i);\n    if (!hm) continue;\n    const url = absUrl(base, hm[1]);\n    if (url.indexOf('/search/') >= 0) continue;\n    const slug = url.replace(/\\/+$/, '').split('/').pop().split('?')[0];\n    if (!slug || !/\\d/.test(slug) || seen[slug]) continue;\n    seen[slug] = 1;\n    const im = card.match(/<img[^>]*?data-src=\"([^\"]+)\"/i) || card.match(/<img[^>]*?\\ssrc=\"(https?:[^\"]+)\"/i);\n    const tm = card.match(/<div class=\"my-2[^\"]*\">\\s*<a[^>]*>([\\s\\S]*?)<\\/a>/i) || card.match(/<img[^>]*?alt=\"([^\"]*)\"/i);\n    const title = tm ? cleanText(tm[1]) : slug.toUpperCase();\n    if (!safeTitle(title)) continue;\n    const dm = card.match(/bottom-1 right-1[^\"]*\">\\s*([0-9:]+)\\s*</i);\n    items.push({ id: slug, title: title || slug.toUpperCase(), cover: fixCover(im ? im[1] : '', slug, 'cover-t'), remarks: dm ? dm[1] : '' });\n  }\n  return { items, page, hasMore: items.length > 0 && h.indexOf('page=' + (page + 1)) >= 0 };\n}\nfunction extractSource(h) {\n  const re = /https?:\\/\\/([a-z0-9.-]*surrit\\.[a-z0-9.]+)\\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\\//i;\n  for (const js of unpackedScripts(h)) { const m = js.match(re); if (m) return { host: m[1].toLowerCase(), uuid: m[2].toLowerCase() }; }\n  const m = h.match(re);\n  return m ? { host: m[1].toLowerCase(), uuid: m[2].toLowerCase() } : null;\n}\nfunction candidateVideoHosts(extracted) {\n  const out = [];\n  if (extracted && extracted.endsWith('.surrit.com')) out.push(extracted);\n  for (const h of FALLBACK_VIDEO_HOSTS) if (out.indexOf(h) < 0) out.push(h);\n  if (extracted && out.indexOf(extracted) < 0) out.push(extracted);\n  return out;\n}\nexport default {\n  async home() {\n    const r = await getPage(CATS[0].path);\n    const p = parseList(r.body, r.base, 1);\n    return { categories: CATS.map(c => ({ id: c.id, name: c.name, isRank: !!c.isRank })), items: p.items, hasMore: p.hasMore };\n  },\n  async category({ id, page }) {\n    const p = pageNum(page);\n    const cat = CATS.find(c => c.id === id) || CATS[0];\n    const r = await getPage(pagePath(cat.path, p));\n    return parseList(r.body, r.base, p);\n  },\n  async search({ keyword, page }) {\n    const p = pageNum(page);\n    const r = await getPage(pagePath('/cn/search/' + encodeURIComponent(String(keyword || '').trim()), p));\n    return parseList(r.body, r.base, p);\n  },\n  async detail({ id }) {\n    const r = await getPage('/cn/' + encodeURIComponent(id));\n    const h = r.body;\n    const tm = h.match(/og:title\"\\s+content=\"([^\"]+)\"/i);\n    const om = h.match(/og:image\"\\s+content=\"([^\"]+)\"/i);\n    const dm = h.match(/og:description\"\\s+content=\"([^\"]*)\"/i);\n    const title = tm ? cleanText(tm[1]) : id.toUpperCase();\n    return { title, cover: fixCover(om ? om[1] : '', id, 'cover-n'), desc: dm ? cleanText(dm[1]) : '', lines: [{ name: 'MissAV', episodes: [{ id, name: title }] }] };\n  },\n  async play({ episodeId, id }) {\n    const slug = episodeId || id;\n    const r = await getPage('/cn/' + encodeURIComponent(slug));\n    const src = extractSource(r.body);\n    if (!src) throw host.error('E_PARSE', 'MissAV 页面里没有找到视频 ID');\n    const streamOrigin = (r.base.indexOf('missav.fans') >= 0 || r.base.indexOf('missav.media') >= 0) ? 'https://missav.live' : r.base;\n    const hdr = { 'Referer': streamOrigin + '/', 'Origin': streamOrigin, 'User-Agent': UA };\n    const hosts = candidateVideoHosts(src.host);\n    for (const vhost of hosts) {\n      const root = 'https://' + vhost + '/' + src.uuid;\n      const streams = [];\n      let masterOk = false;\n      try {\n        const mr = await host.http.request({ url: root + '/playlist.m3u8', headers: hdr, timeout: 6000 });\n        if (mr.status >= 200 && mr.status < 300 && mr.body && mr.body.indexOf('#EXTM3U') >= 0) masterOk = true;\n      } catch (_) {}\n      for (const q of [1080, 720, 480, 360]) {\n        const u = root + '/' + q + 'p/video.m3u8';\n        try {\n          const pr = await host.http.request({ url: u, headers: hdr, timeout: 6000 });\n          if (pr.status >= 200 && pr.status < 300 && pr.body && pr.body.indexOf('#EXTM3U') >= 0) {\n            streams.push({ name: q + 'P', url: u, format: 'hls', headers: hdr });\n          }\n        } catch (_) {}\n      }\n      if (masterOk) streams.push({ name: '自动 · HLS', url: root + '/playlist.m3u8', format: 'hls', headers: hdr });\n      if (streams.length > 0) return { streams };\n    }\n    return { streams: [{ name: '自动 · HLS', url: 'https://' + hosts[0] + '/' + src.uuid + '/playlist.m3u8', format: 'hls', headers: hdr }] };\n  }\n};\n"
+  }
+}

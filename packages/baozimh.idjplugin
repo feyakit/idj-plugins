@@ -1,0 +1,54 @@
+{
+  "manifest": {
+    "schema": 1,
+    "id": "com.iduanju.comic.baozimh",
+    "name": "包子漫画",
+    "version": "1.0.1",
+    "author": {
+      "name": "iDuanJu"
+    },
+    "description": "国漫 / 日漫 / 韩漫中文漫画源（多镜像自动回退）",
+    "type": "comic",
+    "adult": false,
+    "language": [
+      "zh"
+    ],
+    "minAppVersion": "1.6",
+    "entry": "main.js",
+    "permissions": {
+      "http": [
+        "cn.webmota.com",
+        "www.webmota.com",
+        "cn.baozimh.com",
+        "www.baozimh.com"
+      ],
+      "media": [
+        "*.baozimh.com",
+        "*.webmota.com",
+        "*.bzcdn.net",
+        "*.baozicdn.com"
+      ],
+      "storage": false,
+      "login": false
+    },
+    "capabilities": [
+      "home",
+      "category",
+      "search",
+      "detail",
+      "pages"
+    ],
+    "settings": [],
+    "integrity": {
+      "files": {
+        "main.js": "sha256-65rUhgUhqy/esgvGUr064AvTiXq2wT8HDE19QRg0UU4="
+      }
+    },
+    "update": {
+      "url": "https://my-name-is-alan.github.io/idj-plugins/packages/baozimh.idjplugin"
+    }
+  },
+  "files": {
+    "main.js": "// 包子漫画 · iDuanJu idj1 外部漫画插件\nconst MIRRORS = ['https://cn.webmota.com', 'https://www.webmota.com', 'https://cn.baozimh.com', 'https://www.baozimh.com'];\nconst COVER_BASE = 'https://static-tw.baozimh.com/cover/';\nconst CATEGORIES = [\n  ['all|all', '全部'], ['all|cn', '国漫'], ['all|jp', '日本'], ['all|kr', '韩国'],\n  ['lianai|all', '恋爱'], ['rexie|all', '热血'], ['xuanhuan|all', '玄幻'], ['gaoxiao|all', '搞笑'],\n  ['kehuan|all', '科幻'], ['xuanyi|all', '悬疑'], ['gufeng|all', '古风']\n].map(([id, name]) => ({ id, name }));\n\nfunction unescapeHtml(s) {\n  return String(s || '')\n    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')\n    .replace(/&quot;/g, '\"').replace(/&#39;/g, \"'\").replace(/&nbsp;/g, ' ').trim();\n}\n\nasync function fetchMirror(path) {\n  let lastErr = null;\n  for (const base of MIRRORS) {\n    try {\n      const r = await host.http.request({ url: base + path, direct: true, timeout: 15000 });\n      if (r.status >= 200 && r.status < 300) {\n        const body = String(r.body || '');\n        if (body.indexOf('challenge_required') >= 0) {\n          lastErr = host.error('E_HTTP', base + ' 需要人机验证');\n          continue;\n        }\n        return body;\n      }\n      lastErr = host.error('E_HTTP', 'HTTP ' + r.status);\n    } catch (e) {\n      lastErr = e;\n    }\n  }\n  throw lastErr || host.error('E_NETWORK', '包子漫画镜像均不可达');\n}\n\nfunction parseListJson(raw) {\n  let o = null;\n  try { o = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (_) { o = null; }\n  const arr = (o && Array.isArray(o.items)) ? o.items : [];\n  const items = [];\n  for (const it of arr) {\n    const id = String((it && it.comic_id) || '').trim();\n    const title = String((it && it.name) || '').trim();\n    if (!id || !title) continue;\n    const topicImg = String((it && it.topic_img) || (id + '.jpg')).trim();\n    items.push({\n      id,\n      title,\n      cover: topicImg.startsWith('http') ? topicImg.replace(/^http:\\/\\//, 'https://') : (COVER_BASE + topicImg),\n      author: String((it && it.author) || '').trim(),\n      tags: Array.isArray(it && it.type_names) ? it.type_names.map(String) : []\n    });\n  }\n  return { items, hasMore: !!(o && typeof o.next === 'string' && items.length > 0) };\n}\n\nfunction parseCardsHtml(html) {\n  const items = [], seen = {};\n  const re = /<a href=\"\\/comic\\/([^\"/]+)\" title=\"([^\"]*)\"[^>]*class=\"comics-card__poster[^\"]*\"[^>]*>\\s*<amp-img[^>]*src=\"([^\"]+)\"/g;\n  let m;\n  while ((m = re.exec(html)) !== null) {\n    const id = m[1];\n    if (!id || seen[id]) continue;\n    seen[id] = 1;\n    items.push({\n      id,\n      title: unescapeHtml(m[2]),\n      cover: unescapeHtml(m[3]).replace(/^http:\\/\\//, 'https://')\n    });\n  }\n  return items;\n}\n\nfunction parseChapterPages(html) {\n  const out = [], seen = {};\n  const re = /<amp-img[^>]*id=\"chapter-img-[^\"]*\"[^>]*>/g;\n  let m;\n  while ((m = re.exec(html)) !== null) {\n    const tag = m[0];\n    const ds = tag.match(/data-src=\"([^\"]+)\"/) || tag.match(/src=\"([^\"]+)\"/);\n    if (!ds || !ds[1]) continue;\n    const fixed = unescapeHtml(ds[1]).replace(/^https?:\\/\\/[a-z0-9-]+\\.bzcdn\\.net\\//i, 'https://static-tw.baozimh.com/').replace(/^http:\\/\\//, 'https://');\n    if (fixed && !seen[fixed]) {\n      seen[fixed] = 1;\n      out.push(fixed);\n    }\n  }\n  return out;\n}\n\nexport default {\n  async home() {\n    const body = await fetchMirror('/api/bzmhq/amp_comic_list?type=all&region=all&state=all&filter=*&page=1&limit=36&language=cn');\n    const r = parseListJson(body);\n    return { categories: CATEGORIES, items: r.items, hasMore: r.hasMore };\n  },\n\n  async category({ id = 'all|all', page = 1 }) {\n    const parts = String(id || 'all|all').split('|');\n    const t = encodeURIComponent(parts[0] || 'all');\n    const reg = encodeURIComponent(parts[1] || 'all');\n    const body = await fetchMirror(`/api/bzmhq/amp_comic_list?type=${t}&region=${reg}&state=all&filter=*&page=${page}&limit=36&language=cn`);\n    return parseListJson(body);\n  },\n\n  async search({ keyword = '', page = 1 }) {\n    if (page > 1 || !String(keyword).trim()) return { items: [], hasMore: false };\n    const body = await fetchMirror('/search?q=' + encodeURIComponent(String(keyword).trim()));\n    return { items: parseCardsHtml(body), hasMore: false };\n  },\n\n  async detail({ id }) {\n    const html = await fetchMirror('/comic/' + encodeURIComponent(String(id)));\n    const doc = host.html.parse(html);\n    const titleEl = doc.selectFirst('.comics-detail__title');\n    const authorEl = doc.selectFirst('.comics-detail__author');\n    const descEl = doc.selectFirst('.comics-detail__desc');\n    const tags = doc.select('.tag-list .tag').map(el => el.text().trim()).filter(Boolean);\n    const status = tags.find(t => t.indexOf('连载') >= 0 || t.indexOf('完结') >= 0) || '';\n    const cleanTags = tags.filter(t => t !== status);\n\n    const seen = {}, raw = [];\n    const re = /comic_id=[^&\"]+&amp;section_slot=(\\d+)&amp;chapter_slot=(\\d+)\"[^>]*>\\s*<div[^>]*>\\s*<span[^>]*>([^<]*)<\\/span>/g;\n    let m;\n    while ((m = re.exec(html)) !== null) {\n      const sec = parseInt(m[1], 10), ch = parseInt(m[2], 10);\n      const key = sec + '_' + ch;\n      if (seen[key]) continue;\n      seen[key] = 1;\n      raw.push({ sec, ch, id: key, name: unescapeHtml(m[3]) || ('第' + (raw.length + 1) + '话') });\n    }\n    raw.sort((a, b) => (a.sec - b.sec) || (a.ch - b.ch));\n    const chapters = raw.map(c => ({ id: c.id, name: c.name }));\n    return {\n      title: titleEl ? titleEl.text().trim() : '',\n      author: authorEl ? authorEl.text().trim() : '',\n      desc: descEl ? descEl.text().trim() : '',\n      status,\n      tags: cleanTags,\n      chapters\n    };\n  },\n\n  async pages({ id, mangaId, chapterId }) {\n    const cid = String(id || mangaId || '').trim(), chId = String(chapterId || '').trim();\n    if (!cid || !chId) throw host.error('E_NOT_FOUND', '缺少漫画或章节 ID');\n    const out = [], seen = {};\n    let path = `/comic/chapter/${cid}/${chId}.html`;\n    for (let n = 2; n <= 12; n++) {\n      const html = await fetchMirror(path);\n      for (const u of parseChapterPages(html)) {\n        if (!seen[u]) { seen[u] = 1; out.push(u); }\n      }\n      if (html.indexOf(`/${cid}/${chId}_${n}.html`) < 0) break;\n      path = `/comic/chapter/${cid}/${chId}_${n}.html`;\n    }\n    if (!out.length) throw host.error('E_NOT_FOUND', '本章没有图片（可能需要登录或已下架）');\n    return { images: out.map(url => ({ url })) };\n  }\n};\n"
+  }
+}
