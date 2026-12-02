@@ -4,7 +4,7 @@
     {
       "id": "com.iduanju.hongguo",
       "name": "红果短剧",
-      "version": "2.0.4",
+      "version": "2.0.8",
       "type": "shortdrama",
       "adult": false,
       "description": "红果免费短剧完整版：全维度榜单与筛选、搜索与联想、剧星榜与演员主页、多季切换、官方弹幕、扫码登录与云端同步",
@@ -180,6 +180,15 @@
       "adult": true,
       "description": "634.tv：12 分区、排序筛选、搜索联想、多线路按码率择优 ｜ 18+",
       "manifest": "packages/com.idj.bundled.tx634.idjplugin"
+    },
+    {
+      "id": "com.idj.911bl",
+      "name": "911爆料",
+      "version": "1.0.7",
+      "type": "video",
+      "adult": true,
+      "description": "911爆料：首页、今日大瓜、正文图文与多视频卡片、搜索和 HLS 播放。",
+      "manifest": "packages/911bl.idjplugin"
     },
     {
       "id": "com.idj.bundled.91porn",
@@ -441,6 +450,15 @@
       "adult": true,
       "description": "综合成人视频，支持推荐、搜索和多清晰度播放 ｜ 来源：github.com/twobirdsfly/Hentai-Park",
       "manifest": "packages/hp-xhamster.idjplugin"
+    },
+    {
+      "id": "com.iduanju.video.thdh",
+      "name": "探花视频",
+      "version": "1.0.1",
+      "type": "video",
+      "adult": true,
+      "description": "探花视频（thdh.cc 系）：全量 CDN 封面镜像、真实 HLS 画质解析与干净无广告多线路直连",
+      "manifest": "packages/thdh.idjplugin"
     },
     {
       "id": "com.iduanju.hp.rouvideo",
