@@ -110,6 +110,15 @@
       "manifest": "packages/hp-huangdou.idjplugin"
     },
     {
+      "id": "com.iduanju.novel.fanqie",
+      "name": "番茄小说",
+      "version": "1.0.0",
+      "type": "novel",
+      "adult": false,
+      "description": "番茄小说官网（fanqienovel.com）只读源：书城推荐、排行榜、详情、目录与正文；正文的字体混淆在插件内解码",
+      "manifest": "packages/fanqie.idjplugin"
+    },
+    {
       "id": "com.iduanju.music.qq",
       "name": "QQ 音乐",
       "version": "1.0.2",
@@ -164,12 +173,21 @@
       "manifest": "packages/hp-av123.idjplugin"
     },
     {
-      "id": "com.idj.bundled.91porn",
-      "name": "91Porn",
-      "version": "1.0.17",
+      "id": "com.idj.bundled.tx634",
+      "name": "634影视",
+      "version": "1.1.2",
       "type": "video",
       "adult": true,
-      "description": "91Porn 视频列表、分类、搜索、登录与播放地址解析。",
+      "description": "634.tv：12 分区、排序筛选、搜索联想、多线路按码率择优 ｜ 18+",
+      "manifest": "packages/com.idj.bundled.tx634.idjplugin"
+    },
+    {
+      "id": "com.idj.bundled.91porn",
+      "name": "91Porn",
+      "version": "1.0.18",
+      "type": "video",
+      "adult": true,
+      "description": "91Porn 视频列表、分类、搜索、账号状态与播放地址解析。",
       "manifest": "packages/91porn.idjplugin"
     },
     {
