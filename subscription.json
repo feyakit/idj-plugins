@@ -4,7 +4,7 @@
     {
       "id": "com.iduanju.hongguo",
       "name": "红果短剧",
-      "version": "2.0.9",
+      "version": "2.0.16",
       "type": "shortdrama",
       "adult": false,
       "description": "红果免费短剧完整版：全维度榜单与筛选、搜索与联想、剧星榜与演员主页、多季切换、官方弹幕、扫码登录与云端同步",
@@ -112,7 +112,7 @@
     {
       "id": "com.iduanju.novel.fanqie",
       "name": "番茄小说",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "type": "novel",
       "adult": false,
       "description": "番茄小说官网（fanqienovel.com）只读源：书城推荐、排行榜、详情、目录与正文；正文的字体混淆在插件内解码",
@@ -184,7 +184,7 @@
     {
       "id": "com.idj.911bl",
       "name": "911爆料",
-      "version": "1.0.8",
+      "version": "1.0.10",
       "type": "video",
       "adult": true,
       "description": "911爆料：首页、今日大瓜、正文图文与多视频卡片、搜索和 HLS 播放。",
