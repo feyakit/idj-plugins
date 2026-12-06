@@ -4,11 +4,11 @@
     {
       "id": "com.iduanju.hongguo",
       "name": "红果短剧",
-      "version": "2.0.16",
+      "version": "2.0.5",
       "type": "shortdrama",
       "adult": false,
-      "description": "红果免费短剧完整版：全维度榜单与筛选、搜索与联想、剧星榜与演员主页、多季切换、官方弹幕、扫码登录与云端同步",
-      "manifest": "packages/hongguo.idjplugin"
+      "description": "红果免费短剧完整版（自有维护）：全维度榜单与筛选、搜索与联想、剧星榜与演员主页、多季切换、官方弹幕、扫码登录与云端同步；2.0.5 修复网页播放页兜底（/player/<分集id> + v1_ 令牌直取 mp4），签名通道被空包软拒时仍能起播",
+      "manifest": "own/hongguo.idjplugin"
     },
     {
       "id": "com.iduanju.hp.drama91",
