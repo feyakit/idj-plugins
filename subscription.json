@@ -596,6 +596,15 @@
       "manifest": "packages/hp-yandere.idjplugin"
     },
     {
+      "id": "com.iduanju.manwa",
+      "name": "漫蛙漫画",
+      "version": "1.0.0",
+      "type": "comic",
+      "adult": true,
+      "description": "漫蛙漫画（fuwbm.cc / manwaup.cc 镜像）：最近更新、分类筛选、榜单、搜索、章节阅读。章节图片由 App 原生 AES-128-CBC 解密。",
+      "manifest": "packages/manwa.idjplugin"
+    },
+    {
       "id": "com.iduanju.hp.wnacg",
       "name": "绅士漫画",
       "version": "1.0.0",
