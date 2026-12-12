@@ -11,6 +11,24 @@
       "manifest": "packages/subvod.idjplugin"
     },
     {
+      "id": "com.pojiaai.duanjutv",
+      "name": "短剧TV",
+      "version": "1.0.0",
+      "type": "shortdrama",
+      "adult": false,
+      "description": "短剧聚合站：分类/搜索/详情/播放",
+      "manifest": "packages/duanjutv.idjplugin"
+    },
+    {
+      "id": "com.pojiaai.duanjujui",
+      "name": "短剧剧",
+      "version": "1.0.0",
+      "type": "shortdrama",
+      "adult": false,
+      "description": "短剧聚合站：首页/分类/搜索/详情/播放",
+      "manifest": "packages/duanjujui.idjplugin"
+    },
+    {
       "id": "com.iduanju.hongguo",
       "name": "红果短剧",
       "version": "2.0.5",

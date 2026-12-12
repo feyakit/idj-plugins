@@ -1,0 +1,48 @@
+{
+  "manifest": {
+    "schema": 1,
+    "id": "com.pojiaai.duanjujui",
+    "name": "短剧剧",
+    "version": "1.0.0",
+    "author": {
+      "name": "linlemon519",
+      "contact": "https://github.com/linlemon519/idj-plugins"
+    },
+    "type": "shortdrama",
+    "adult": false,
+    "minAppVersion": "1.5",
+    "entry": "main.js",
+    "permissions": {
+      "http": [
+        "duanjujui.com"
+      ],
+      "media": [
+        "p.lztutu.com",
+        "img.lzipic.com",
+        "lzv34.com"
+      ]
+    },
+    "capabilities": [
+      "home",
+      "category",
+      "search",
+      "detail",
+      "play"
+    ],
+    "description": "短剧聚合站：首页/分类/搜索/详情/播放",
+    "language": [
+      "zh"
+    ],
+    "integrity": {
+      "files": {
+        "main.js": "sha256-UvOdzjH+kjRHv6DKJfKaOdP1GXlpEoPOLujL/eEOOek="
+      }
+    },
+    "update": {
+      "url": "https://my-name-is-alan.github.io/idj-plugins/packages/duanjujui.idjplugin"
+    }
+  },
+  "files": {
+    "main.js": "// 短剧剧 duanjujui.com — idj1 shortdrama 插件\n// SSR 静态 HTML；卡片 a.dj-card[href=/juchang/{slug}]；详情页内嵌 DJ_PLAY JSON 含 m3u8 直链\nconst BASE = 'https://duanjujui.com';\nconst UA = 'Mozilla/5.0 (Linux; Android 14; 22127RK46C/Pixel5) Chrome/120 Mobile';\n\nconst DEFAULT_CATS = [\n  { id: 'duan-ju', name: '真人剧' },\n  { id: 'AIman-ju', name: 'AI漫剧' },\n  { id: 'new', name: '最新' }\n];\n\nfunction s(v) { return String(v == null ? '' : v).replace(/\\s+/g, ' ').trim(); }\nfunction txt(n) { return n ? s(n.text()) : ''; }\nfunction abs(u, base) {\n  const v = String(u || '').trim();\n  if (!v) return '';\n  if (v.indexOf('//') === 0) return 'https:' + v;\n  if (/^https?:\\/\\//i.test(v)) return v;\n  return (base || BASE).replace(/\\/+$/, '') + '/' + v.replace(/^\\/+/, '');\n}\n\nasync function get(url, referer) {\n  const res = await host.http.request({\n    url: url,\n    method: 'GET',\n    timeout: 15000,\n    headers: {\n      'User-Agent': UA,\n      'Referer': referer || url,\n      'Accept-Language': 'zh-CN,zh;q=0.9'\n    }\n  });\n  if (!res || res.status < 200 || res.status >= 300) {\n    throw host.error('E_HTTP', 'HTTP ' + (res && res.status));\n  }\n  const body = String(res.body || '');\n  if (!body.trim()) throw host.error('E_PARSE', '页面为空');\n  return { body: body, url: res.url || url, doc: host.html.parse(body, res.url || url) };\n}\n\nfunction parseCards(doc) {\n  const items = [];\n  for (const a of doc.select('a.dj-card')) {\n    const href = a.attr('href') || '';\n    if (href.indexOf('/juchang/') < 0) continue;\n    const slug = href.replace(/\\/+$/, '').split('/').pop();\n    if (!slug) continue;\n    const title = txt(a.selectFirst('.dj-card-title')) || s(a.selectFirst('img') ? a.selectFirst('img').attr('alt') : '');\n    if (!title) continue;\n    const img = a.selectFirst('img');\n    const cover = img ? abs(img.attr('data-src') || img.attr('src'), BASE) : undefined;\n    const remarks = txt(a.selectFirst('.dj-card-sub'));\n    const item = { id: slug, title: title };\n    if (cover) item.cover = cover;\n    if (remarks) item.remarks = remarks;\n    items.push(item);\n  }\n  return items;\n}\n\nfunction extractDJPlay(body) {\n  const m = /window\\.DJ_PLAY\\s*=\\s*(\\{[\\s\\S]*?\\});/.exec(body);\n  if (!m) return null;\n  try { return JSON.parse(m[1]); } catch (e) { return null; }\n}\n\nexport default {\n  async home() {\n    const { doc } = await get(BASE + '/');\n    const cats = [];\n    for (const t of doc.select('a.dj-tab')) {\n      const href = t.attr('href') || '';\n      const m = /\\/vodtype\\/([^\\/?#]+)/.exec(href);\n      const name = txt(t);\n      if (!m || !name) continue;\n      const id = decodeURIComponent(m[1]);\n      if (cats.some(function (c) { return c.id === id; })) continue;\n      cats.push({ id: id, name: name });\n    }\n    const categories = cats.length ? cats : DEFAULT_CATS.slice();\n    categories.unshift({ id: 'new', name: '最新', isHome: true });\n    return { categories: categories, items: parseCards(doc) };\n  },\n\n  async category({ id, page }) {\n    const p = parseInt(page, 10) || 1;\n    let url;\n    if (id === 'new' || id === 'home') {\n      url = BASE + '/label/new' + (p > 1 ? '/page/' + p : '');\n    } else {\n      url = BASE + '/vodtype/' + encodeURIComponent(id) + (p > 1 ? '-' + p : '');\n    }\n    const { body, doc } = await get(url);\n    const items = parseCards(doc);\n    let hasMore;\n    if (items.length === 0) {\n      hasMore = false;\n    } else {\n      const mtot = /data-total=\"(\\d+)\"/.exec(body);\n      if (mtot) {\n        const total = parseInt(mtot[1], 10);\n        hasMore = p * 18 < total;\n      } else {\n        hasMore = body.indexOf('dj-more') >= 0 || body.indexOf('/page/' + (p + 1)) >= 0;\n      }\n    }\n    return { items: items, page: p, hasMore: hasMore };\n  },\n\n  async search({ keyword, page }) {\n    const p = parseInt(page, 10) || 1;\n    const kw = encodeURIComponent(s(keyword));\n    let url = BASE + '/vodsearch/' + kw + '-------------';\n    if (p > 1) url += '/page/' + p;\n    const { doc } = await get(url);\n    const items = parseCards(doc);\n    // 站点 data-total 与实际结果数不符，按满页判定是否有下一页\n    const PAGE_SIZE = 18;\n    return { items: items, page: p, hasMore: items.length >= PAGE_SIZE };\n  },\n\n  async detail({ id }) {\n    const slug = String(id || '').replace(/\\/+$/, '').split('/').pop();\n    if (!slug) throw host.error('E_NOT_FOUND', '缺少 id');\n    const { body } = await get(BASE + '/juchang/' + encodeURIComponent(slug));\n    const dj = extractDJPlay(body);\n    if (!dj) throw host.error('E_PARSE', 'DJ_PLAY 解析失败');\n    const title = s(dj.vod_name) || slug;\n    const cover = dj.pic ? abs(dj.pic, BASE) : undefined;\n    const desc = s(dj.intro) || s(dj.blurb) || '';\n    const tags = dj.tags || [];\n    const remark = s(dj.ep_label) || s(dj.end_label) || '';\n    const score = s(dj.score);\n\n    const lines = [];\n    const pb = dj.playback_lines || [];\n    for (let li = 0; li < pb.length; li++) {\n      const ln = pb[li] || {};\n      const eps = ln.episodes || [];\n      const episodes = [];\n      for (let ei = 0; ei < eps.length; ei++) {\n        const ep = eps[ei] || {};\n        if (!ep.url) continue;\n        const epId = slug + '|' + li + '|' + ei;\n        episodes.push({ id: epId, name: s(ep.name) || ('第' + (ei + 1) + '集') });\n      }\n      if (!episodes.length) continue;\n      lines.push({ name: s(ln.name) || s(ln.from) || ('线路' + (li + 1)), episodes: episodes });\n    }\n    if (!lines.length) {\n      const eps = dj.episodes || [];\n      const episodes = [];\n      for (let ei = 0; ei < eps.length; ei++) {\n        const ep = eps[ei] || {};\n        if (!ep.url) continue;\n        episodes.push({ id: slug + '|0|' + ei, name: s(ep.name) || ('第' + (ei + 1) + '集') });\n      }\n      if (episodes.length) lines.push({ name: '默认', episodes: episodes });\n    }\n    if (!lines.length) throw host.error('E_PARSE', '没有可播放集数');\n\n    const meta = [];\n    if (score) meta.push('评分 ' + score);\n    if (tags.length) meta.push(tags.join('/'));\n    if (remark) meta.push(remark);\n\n    let totalEps = 0;\n    for (const l of lines) totalEps = Math.max(totalEps, l.episodes.length);\n\n    return {\n      title: title,\n      cover: cover,\n      desc: (meta.length ? '[' + meta.join(' | ') + '] ' : '') + desc,\n      lines: lines,\n      totalEps: totalEps\n    };\n  },\n\n  async play({ episodeId, id }) {\n    let slug = '';\n    let lineIdx = 0;\n    let epIdx = 0;\n    const raw = String(episodeId || id || '');\n    const parts = raw.split('|');\n    if (parts.length >= 3) {\n      slug = parts[0];\n      lineIdx = parseInt(parts[1], 10) || 0;\n      epIdx = parseInt(parts[2], 10) || 0;\n    } else {\n      slug = raw.replace(/\\/+$/, '').split('/').pop();\n    }\n    if (!slug) throw host.error('E_NOT_FOUND', '缺少 id');\n\n    const { body, url: pageUrl } = await get(BASE + '/juchang/' + encodeURIComponent(slug));\n    const dj = extractDJPlay(body);\n    if (!dj) throw host.error('E_PARSE', 'DJ_PLAY 解析失败');\n\n    let target = '';\n    const pb = dj.playback_lines || [];\n    if (pb[lineIdx] && pb[lineIdx].episodes && pb[lineIdx].episodes[epIdx]) {\n      target = s(pb[lineIdx].episodes[epIdx].url);\n    }\n    if (!target) {\n      for (const ln of pb) {\n        for (const ep of (ln.episodes || [])) {\n          if (ep && ep.url) { target = s(ep.url); break; }\n        }\n        if (target) break;\n      }\n    }\n    if (!target) {\n      for (const ep of (dj.episodes || [])) {\n        if (ep && ep.url) { target = s(ep.url); break; }\n      }\n    }\n    if (!target) throw host.error('E_PARSE', '没找到播放地址');\n\n    let format = 'hls';\n    if (/\\.mp4(\\?|$)/i.test(target)) format = 'mp4';\n\n    return {\n      streams: [{\n        name: '默认',\n        url: abs(target, BASE),\n        format: format,\n        headers: { 'User-Agent': UA, 'Referer': pageUrl }\n      }],\n      expiresAt: Math.floor(Date.now() / 1000) + 600\n    };\n  }\n};\n"
+  }
+}

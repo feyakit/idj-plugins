@@ -1,0 +1,51 @@
+{
+  "manifest": {
+    "schema": 1,
+    "id": "com.pojiaai.duanjutv",
+    "name": "短剧TV",
+    "version": "1.0.0",
+    "author": {
+      "name": "linlemon519",
+      "contact": "https://github.com/linlemon519/idj-plugins"
+    },
+    "type": "shortdrama",
+    "adult": false,
+    "minAppVersion": "1.5",
+    "entry": "main.js",
+    "permissions": {
+      "http": [
+        "duanjutv.org",
+        "*.duanjutv.org",
+        "*.yunsosuo.xyz"
+      ],
+      "media": [
+        "duanjutv.org",
+        "*.duanjutv.org",
+        "*.yunsosuo.xyz",
+        "*.baofeng10.com"
+      ]
+    },
+    "capabilities": [
+      "home",
+      "category",
+      "search",
+      "detail",
+      "play"
+    ],
+    "integrity": {
+      "files": {
+        "main.js": "sha256-qJOOt7XAxrbDQWtVLrQH0EXMHDST320DP/UVX7B2LWY="
+      }
+    },
+    "description": "短剧聚合站：分类/搜索/详情/播放",
+    "language": [
+      "zh"
+    ],
+    "update": {
+      "url": "https://my-name-is-alan.github.io/idj-plugins/packages/duanjutv.idjplugin"
+    }
+  },
+  "files": {
+    "main.js": "// 短剧TV idj1 插件 — MacCMS + vfed 模板，纯静态 HTML\n// type: shortdrama | 路线 A 标准 HTML | 唯一加密点：播放页 data-play 的 aHR0 段 base64\n\nconst BASE = 'http://duanjutv.org';\nconst UA = 'Mozilla/5.0 (Linux; Android 14; 22127RK46C/Pixel5) Chrome/120 Mobile';\n\nfunction s(v) { return String(v == null ? '' : v).replace(/\\s+/g, ' ').trim(); }\nfunction txt(node) { return node ? s(node.text()) : ''; }\n\nfunction absUrl(u, base) {\n  const v = String(u || '').trim();\n  if (!v) return '';\n  if (v.indexOf('//') === 0) return 'http:' + v;\n  if (/^https?:\\/\\//i.test(v)) return v;\n  return base ? base.replace(/\\/+$/, '') + '/' + v.replace(/^\\/+/, '') : v;\n}\n\nasync function get(url, referer) {\n  const res = await host.http.request({\n    url: url, method: 'GET', timeout: 15000,\n    headers: {\n      'User-Agent': UA,\n      'Referer': referer || (BASE + '/'),\n      'Accept-Language': 'zh-CN,zh;q=0.9'\n    }\n  });\n  if (res.status < 200 || res.status >= 300) throw host.error('E_HTTP', 'HTTP ' + res.status);\n  const body = String(res.body || '');\n  if (!body.trim()) throw host.error('E_PARSE', '页面为空');\n  return { body: body, url: res.url || url };\n}\n\n// 分类与筛选配置\nconst CLASSES = [\n  { id: '32', name: '短剧' },\n  { id: '1',  name: '电影' },\n  { id: '2',  name: '电视剧' },\n  { id: '3',  name: '综艺' },\n  { id: '4',  name: '动漫' }\n];\n\n// 卡片列表：fed-list-item 正则切块，提取 vid/title/pic/remark\nfunction parseList(html) {\n  const out = [];\n  if (!html) return out;\n  const reLi = /<li class=\"fed-list-item[\\s\\S]*?<\\/li>/g;\n  const rePic = /<a class=\"fed-list-pics[^\"]*\"[^>]*href=\"\\/index\\.php\\/k\\/(\\d+)\\.html\"[^>]*data-original=\"([^\"]*)\"/;\n  const reRemark = /<span class=\"fed-list-remarks[^\"]*\"[^>]*>([^<]*)<\\/span>/;\n  const reTitle = /<a class=\"fed-list-title[^\"]*\"[^>]*>([^<]*)<\\/a>/;\n  let m;\n  while ((m = reLi.exec(html)) !== null) {\n    const li = m[0];\n    const a = rePic.exec(li);\n    if (!a) continue;\n    const t = reTitle.exec(li);\n    if (!t) continue;\n    const name = s(t[1]);\n    if (!name) continue;\n    const rm = reRemark.exec(li);\n    out.push({\n      id: a[1],\n      title: name,\n      cover: absUrl(a[2], BASE),\n      remarks: rm ? s(rm[1]) : ''\n    });\n  }\n  return out;\n}\n\n// 搜索页：fed-deta-info 结构，封面 + 紧随的 h1 标题\nfunction parseSearch(html) {\n  const out = [];\n  if (!html) return out;\n  const re = /<a class=\"fed-list-pics[^\"]*\"[^>]*href=\"\\/index\\.php\\/k\\/(\\d+)\\.html\"[^>]*data-original=\"([^\"]*)\"[\\s\\S]*?(?:<span class=\"fed-list-remarks[^\"]*\"[^>]*>([^<]*)<\\/span>[\\s\\S]*?)?<h1 class=\"fed-part-eone[^\"]*\">\\s*<a[^>]*>([\\s\\S]*?)<\\/a>/g;\n  let m;\n  while ((m = re.exec(html)) !== null) {\n    const name = s(m[4].replace(/<[^>]+>/g, ''));\n    if (!name) continue;\n    out.push({\n      id: m[1],\n      title: name,\n      cover: absUrl(m[2], BASE),\n      remarks: s(m[3] || '')\n    });\n  }\n  return out;\n}\n\n// 从播放页解 data-play 里的 aHR0 段 base64\nfunction decodePlay(html) {\n  if (!html) return '';\n  let raw = '';\n  const m1 = /data-play=\"([^\"]+)\"/.exec(html);\n  if (m1) {\n    raw = m1[1];\n  } else {\n    const m2 = /\"url\"\\s*:\\s*\"([^\"]+)\"/.exec(html);\n    if (m2) raw = m2[1].replace(/\\\\\\//g, '/');\n  }\n  if (!raw) return '';\n  if (raw.indexOf('http') === 0) return raw;\n  const b = /aHR0[\\w+\\/=\\-]+/.exec(raw);\n  if (!b) return '';\n  const seg = b[0];\n  const pads = ['', '=', '==', '==='];\n  for (let i = 0; i < pads.length; i++) {\n    try {\n      const dec = host.codec.base64Decode(seg + pads[i]);\n      if (dec && dec.indexOf('http') === 0) return dec;\n    } catch (e) {}\n  }\n  return '';\n}\n\nexport default {\n  async home() {\n    const { body } = await get(BASE + '/index.php/f/id/32.html');\n    const items = parseList(body);\n    if (!items.length) throw host.error('E_PARSE', '首页列表为空');\n    return {\n      categories: CLASSES.map((c, i) => ({\n        id: c.id, name: c.name, isHome: i === 0\n      })),\n      items: items\n    };\n  },\n\n  async category({ id, page }) {\n    const p = parseInt(page, 10) || 1;\n    // id 编码: tid 或 'tid|year'\n    let tid = String(id || '32');\n    let year = '';\n    if (tid.indexOf('|') >= 0) {\n      const parts = tid.split('|');\n      tid = parts[0] || '32';\n      year = parts[1] || '';\n    }\n    let path = '/index.php/f/id/' + encodeURIComponent(tid);\n    if (year) path += '/year/' + encodeURIComponent(year);\n    if (p > 1) path += '/page/' + p;\n    path += '.html';\n    const { body } = await get(BASE + path);\n    const items = parseList(body);\n    const pgs = [];\n    const reP = /\\/page\\/(\\d+)[.\\/]/g;\n    let mp;\n    while ((mp = reP.exec(body)) !== null) pgs.push(parseInt(mp[1], 10));\n    const maxPage = pgs.length ? Math.max.apply(null, pgs) : p;\n    return { items: items, page: p, hasMore: p < maxPage };\n  },\n\n  async search({ keyword, page }) {\n    const p = parseInt(page, 10) || 1;\n    const kw = encodeURIComponent(s(keyword));\n    const path = p > 1\n      ? '/index.php/so/wd/' + kw + '/page/' + p + '.html'\n      : '/index.php/so/wd/' + kw + '.html';\n    const { body } = await get(BASE + path);\n    return { items: parseSearch(body), page: p, hasMore: false };\n  },\n\n  async detail({ id }) {\n    const vid = String(id || '').trim();\n    if (!vid) throw host.error('E_PARSE', '缺少 id');\n    const pageUrl = BASE + '/index.php/k/' + encodeURIComponent(vid) + '.html';\n    const { body } = await get(pageUrl);\n\n    // 标题\n    let title = '';\n    const tm = /<h1 class=\"fed-part-eone[^\"]*\">\\s*<a[^>]*>([\\s\\S]*?)<\\/a>/.exec(body);\n    if (tm) title = s(tm[1].replace(/<[^>]+>/g, ''));\n    if (!title) title = vid;\n\n    // 封面\n    let cover = '';\n    const pm = /class=\"fed-list-pics[^\"]*\"[^>]*data-original=\"([^\"]*)\"/.exec(body);\n    if (pm) cover = absUrl(pm[1], BASE);\n\n    // 简介（优先 fed-text-muted 简介 标签）\n    let desc = '';\n    const dm = /<span class=\"fed-text-muted\">简介：<\\/span>([\\s\\S]*?)<\\/div>/.exec(body);\n    if (dm) desc = s(dm[1].replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' '));\n\n    // 线路：fed-drop-btns 内的路线按钮\n    const routes = [];\n    const reR = /<li class=\"fed-drop-btns[^\"]*\">\\s*<a class=\"fed-btns-info[^\"]*\"[^>]*href=\"\\/index\\.php\\/f\\/\\d+-(\\d+)-\\d+\\.html\"[^>]*>([^<]+)<\\/a>/g;\n    let mr;\n    while ((mr = reR.exec(body)) !== null) {\n      routes.push({ line: mr[1], name: s(mr[2]) });\n    }\n\n    // 剧集块\n    const blocks = [];\n    const reB = /<div class=\"fed-play-item[^\"]*\"[^>]*>([\\s\\S]*?)<\\/div>/g;\n    let mb;\n    while ((mb = reB.exec(body)) !== null) blocks.push(mb[1]);\n\n    const lines = [];\n    for (let i = 0; i < routes.length; i++) {\n      if (i >= blocks.length) break;\n      const bodyI = blocks[i];\n      const eps = [];\n      const reE = /href=\"\\/index\\.php\\/f\\/(\\d+-\\d+-\\d+)\\.html\"[^>]*>([^<]+)<\\/a>/g;\n      let me;\n      while ((me = reE.exec(bodyI)) !== null) {\n        const epName = s(me[2]).replace(/\\$/g, '＄');\n        if (!epName) continue;\n        eps.push({ id: me[1], name: epName });\n      }\n      if (!eps.length) continue;\n      lines.push({ name: routes[i].name || ('线路' + (i + 1)), episodes: eps });\n    }\n\n    // 兜底：无线路时给一条默认\n    if (!lines.length) {\n      lines.push({\n        name: '默认',\n        episodes: [{ id: vid + '-1-1', name: '第1集' }]\n      });\n    }\n\n    let totalEps = 0;\n    for (let i = 0; i < lines.length; i++) totalEps += lines[i].episodes.length;\n\n    return {\n      title: title,\n      cover: cover,\n      desc: desc,\n      lines: lines,\n      totalEps: totalEps\n    };\n  },\n\n  async play({ episodeId }) {\n    const eid = String(episodeId || '').trim();\n    if (!eid) throw host.error('E_PARSE', '缺少 episodeId');\n\n    // 已是直链\n    if (/^https?:\\/\\//i.test(eid) && (/\\.m3u8/i.test(eid) || /\\.mp4/i.test(eid))) {\n      const fmt = /\\.m3u8/i.test(eid) ? 'hls' : 'mp4';\n      return {\n        streams: [{ name: '默认', url: eid, format: fmt,\n          headers: { 'User-Agent': UA, 'Referer': BASE + '/' } }],\n        expiresAt: Math.floor(Date.now() / 1000) + 300\n      };\n    }\n\n    // N-N-N 形态：请求播放页\n    if (!/^\\d+-\\d+-\\d+$/.test(eid)) {\n      throw host.error('E_PARSE', '未知 episodeId 形态: ' + eid);\n    }\n\n    const pageUrl = BASE + '/index.php/f/' + eid + '.html';\n    const { body } = await get(pageUrl);\n    const real = decodePlay(body);\n    if (!real) throw host.error('E_PARSE', '播放页无直链（源可能失效）');\n\n    const fmt = /\\.m3u8/i.test(real) ? 'hls' : 'mp4';\n    return {\n      streams: [{\n        name: '默认',\n        url: real,\n        format: fmt,\n        headers: { 'User-Agent': UA, 'Referer': pageUrl }\n      }],\n      expiresAt: Math.floor(Date.now() / 1000) + 300\n    };\n  }\n};\n"
+  }
+}
