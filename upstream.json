@@ -31,7 +31,7 @@
     {
       "id": "com.iduanju.hongguo",
       "name": "红果短剧",
-      "version": "2.0.20",
+      "version": "2.0.21",
       "type": "shortdrama",
       "adult": false,
       "description": "红果免费短剧完整版：全维度榜单与筛选、搜索与联想、剧星榜与演员主页、多季切换、官方弹幕、扫码登录与云端同步",
@@ -130,7 +130,7 @@
     {
       "id": "com.iduanju.huangguo",
       "name": "黄果短剧",
-      "version": "1.1.4",
+      "version": "1.1.7",
       "type": "shortdrama",
       "adult": true,
       "description": "黄果 AI 短剧：AI 站 + 视频站 + App 源三路子源，含成人内容，请确认已满 18 岁",
@@ -198,6 +198,15 @@
       "adult": false,
       "description": "酷狗音乐外部插件：搜歌、官方榜单、精准歌词、网页登录与音频解析",
       "manifest": "packages/music-kugou.idjplugin"
+    },
+    {
+      "id": "com.iduanju.video.kanju",
+      "name": "看剧AI",
+      "version": "1.0.2",
+      "type": "video",
+      "adult": false,
+      "description": "kanju.ai 影视聚合源：推荐/分类/多维筛选/搜索/联想/详情/4K及官方多线路解析播放与分片弹幕。",
+      "manifest": "packages/kanju.idjplugin"
     },
     {
       "id": "com.iduanju.hp.av123",
@@ -495,6 +504,15 @@
       "adult": true,
       "description": "探花视频（thdh.cc 系）：全量 CDN 封面镜像、真实 HLS 画质解析与干净无广告多线路直连",
       "manifest": "packages/thdh.idjplugin"
+    },
+    {
+      "id": "com.iduanju.video.kanju.adult",
+      "name": "看剧AI · 午夜剧场",
+      "version": "1.0.3",
+      "type": "video",
+      "adult": true,
+      "description": "kanju.ai 午夜剧场（伦理区）：动态片单、伦理影片多维筛选（地区/年份/排序/动漫分类）、搜索与历史片单。",
+      "manifest": "packages/kanju-adult.idjplugin"
     },
     {
       "id": "com.iduanju.hp.rouvideo",
