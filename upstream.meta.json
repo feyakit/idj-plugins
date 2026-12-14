@@ -1,8 +1,8 @@
 {
   "source": "https://my-name-is-alan.github.io/idj-plugins/subscription.json",
   "upstreamName": "i短剧插件订阅源",
-  "fetchedAt": "2026-12-13T06:34:21Z",
-  "sha256": "639d2f83fcb1bc52bdfa43d6968e87b281e455d9b01dffceb1be28e9295c5458",
+  "fetchedAt": "2026-12-14T08:44:00Z",
+  "sha256": "a20f65b43e22496ebcacf4cd70c6fee88b208f3a28e3c18d1e465ebc05f7820f",
   "plugins": 74,
   "types": {
     "comic": 16,
